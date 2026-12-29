@@ -1,0 +1,195 @@
+SETTING UP THE OPS AGENTS ON THE NAS
+
+One package on the NAS, one history folder on the NAS, and everyone runs it from
+their own VDI. Nothing is installed on a VDI or on the servers.
+
+Names such as NAS01, APP01 and LNX01 are examples. Use your own.
+Commands are typed in PowerShell on a VDI, in the package folder.
+
+  PART A  Set it up once          steps 1 to 8, the person who looks after it
+  PART B  Each team member        step 9
+  PART C  Everyday use            step 10
+  PART D  Audit, update, go back  steps 11 to 13
+  WHAT HAS NOT BEEN TESTED        read this before production
+
+
+PART A: SET IT UP ONCE
+
+1. MAKE THREE FOLDERS AND ASK FOR THESE RIGHTS
+     \\NAS01\ops\ops-agents           the package everyone runs
+     \\NAS01\ops\ops-agents-history   who did what
+     \\NAS01\ops\ops-agents-old       earlier versions, to go back to
+
+   Package and old versions
+     Team: Read and execute.     You and one deputy: Modify.
+   History
+     Team, on folders and files: Read.
+     Team, on folders only: Create files, Create folders.
+     CREATOR OWNER, on subfolders and files: Modify.
+     The network share itself must also allow the team Change here.
+
+   Read-only matters. People run these scripts with powerful logins, so whoever
+   can change a file in the package controls what runs on your servers. With the
+   history rights, people add records and read everyone's, but cannot change
+   another person's.
+
+2. PUT THE PACKAGE IN PLACE
+   Copy ops-agents.zip to \\NAS01\ops. Right-click it, choose Properties, tick
+   Unblock if it is shown, then extract it so that README.txt is directly in
+   \\NAS01\ops\ops-agents. Then:
+     cd \\NAS01\ops\ops-agents
+     .\tools\Test-Package.ps1
+   The version and fingerprint must be the same as the ones you approved, and the
+   file check must say ok. Write both in your approval ticket.
+   If Windows refuses to run it, do step 3 first.
+
+3. SCRIPT POLICY, WITH YOUR SECURITY TEAM
+   VDI images differ, so on two or three different VDIs paste these two lines.
+   They change nothing.
+     Get-ExecutionPolicy -List
+     $ExecutionContext.SessionState.LanguageMode
+   - Restricted, or everything Undefined on Windows 10 or 11: no script may run.
+   - RemoteSigned: Windows may treat a NAS path as the internet and then ask for
+     a signature.
+   - AllSigned: every script must be signed.
+   - ConstrainedLanguage: application control limits PowerShell.
+   In any of these cases ask your security team to sign the scripts with your
+   company's certificate and allow them for your team by policy. Do not work
+   around the policy.
+   Signing changes the files. So afterwards make your own release, which gives a
+   new fingerprint for the approval ticket:
+     .\tools\New-Release.ps1 -Version 1.0-signed -By Nil
+
+4. SETTINGS: config\settings.psd1
+     DataFolder = '\\NAS01\ops\ops-agents-history'   full path, no drive letter
+     People     = @('Nil', 'Dana')                   everyone who may run agents
+     NeverTouch = @()                                extra servers to leave alone
+     DiskCleanup = @{ AllowDelete = $false }         leave this off until step 7
+   Servers with "DB" in the name are always refused. Leave Ai switched off.
+
+5. SERVER GROUPS AND SERVICES
+   Forms with your server types are in config\to-fill-in.
+   a. In server-groups.csv put the server names after each group, separated by
+      semicolons:  AFF,AFF01;AFF02
+      Put every terminal server in TERMINAL. The agent recognises them only
+      there, and refuses to stop or start anything on them.
+   b. In services.csv fill in the real service name and the normal restart time
+      in minutes. Use one server name instead of @GROUP for a service that runs
+      on one server only. docs\services.txt has examples.
+   c. Delete every row you did not fill in. An empty one stops the agent.
+   d. Copy both files over the ones in config, then check them:
+        .\agents\service-control\Invoke-ServiceControl.ps1 -Action List
+      This connects to nothing.
+
+6. CHECK YOUR OWN VDI
+     .\Test-MyComputer.ps1 -Server APP01,LNX01
+   Read each MISSING line and do what the line below it says.
+
+7. FIRST SAFE TEST, ON NON-PRODUCTION SERVERS
+   Use one Windows and one Red Hat server that are not database servers.
+   Go on only if the step before worked. Note anything unexpected.
+   a. Try the disk cleanup on made-up files on your own VDI. It is safe:
+        .\agents\disk-cleanup\Invoke-DiskCleanup.ps1 -Demo
+   b. Scan both servers. A scan changes nothing:
+        .\agents\disk-cleanup\Invoke-DiskScan.ps1 -ComputerName APP01 -AskCredential
+        .\agents\disk-cleanup\Invoke-DiskScan.ps1 -Platform Linux -ComputerName LNX01 -UserName USER -AskSudoPassword
+   c. Preview a cleanup. It lists the files and must say PREVIEW ONLY:
+        .\agents\disk-cleanup\Invoke-DiskCleanup.ps1 -ComputerName APP01 -AskCredential
+   d. Look at a service. This changes nothing:
+        .\agents\service-control\Invoke-ServiceControl.ps1 -Action Status -Service MyApp -Server APP01 -AskCredential
+        .\agents\service-control\Invoke-ServiceControl.ps1 -Action Status -Service myapp -Server LNX01 -UserName USER
+   e. Start a restart, but answer NO at the question. Nothing may happen:
+        .\agents\service-control\Invoke-ServiceControl.ps1 -Action Restart -Service MyApp -Server APP01 -Ticket TEST -AskCredential
+   f. Restart a harmless service with the same command and answer YES.
+   g. Try a name with DB in it. It must say SKIPPED, with no connection made:
+        .\agents\disk-cleanup\Invoke-DiskScan.ps1 -ComputerName TESTDB01 -CheckOnly
+   h. Open the dashboard and find all of these runs:
+        .\dashboard\Show-Dashboard.ps1
+   i. Only when steps a to h worked, switch deleting on: set AllowDelete to $true
+      in config\settings.psd1. The rules in docs\cleanup-rules.txt are confirmed.
+      The setting applies to everyone who uses this package, so do this while
+      nobody else is using it yet. Repeat step c on the non-production server and
+      approve one small group.
+      Linux cleanup needs sudo rights to run bash, which is broad. If your policy
+      does not allow that, use only the scan on Linux and delete by hand.
+   Move to production one server type at a time.
+
+8. DYNATRACE, WITH WHOEVER LOOKS AFTER IT
+   a. The 85% disk warning by email and Teams: docs\dynatrace-85-warning.txt.
+      First confirm it will not open a ServiceNow ticket at 85%.
+   b. False alerts from restarts: docs\false-alerts.txt, part 1.
+
+
+PART B: EACH TEAM MEMBER
+
+9. ONCE, ON YOUR OWN VDI
+     cd \\NAS01\ops\ops-agents
+     .\Test-MyComputer.ps1 -Server APP01,LNX01
+   READY means you can start. For MISSING, follow the line below it. If scripts
+   are refused, tell the person who looks after the package (step 3).
+   Do not copy the package to your VDI. Copies go out of date and escape audit.
+
+
+PART C: EVERYDAY USE
+
+10. ALWAYS FROM \\NAS01\ops\ops-agents
+   - Give your own name when asked, even if the CyberArk login is shared.
+   - Read the list before you type YES. YES is your approval and is recorded.
+   - Disk is filling up:        agents\disk-cleanup\README.txt
+   - Service needs a restart:   agents\service-control\README.txt
+   - Ticket after a restart:    docs\false-alerts.txt, part 3
+   - Who did what:              .\dashboard\Show-Dashboard.ps1
+   CPU/memory and event log agents are planned and not in this package.
+
+
+PART D: AUDIT, UPDATE, GO BACK
+
+11. AUDIT
+   Which version is on the NAS, and was any file changed?
+     .\tools\Test-Package.ps1
+     Compare it with the approval ticket. Someone who can change the package
+     could also make a new release.json, so the ticket is the proof.
+   Which version did a person run?
+     Every history entry has Version and FileCheck. The agent also warns the
+     person when a file differs from the release.
+   Which settings and service lists were used?
+     Each entry has a ConfigId. A copy of those settings is in the history
+     folder under config-used\<ConfigId>.
+   What happened on a server, or what did a person do?
+     Import-Module .\shared\OpsShared.psm1
+     Get-OpsActivity -Server APP01 -Days 30 | Format-Table TimeUtc,Person,Event,Action,Result,Version
+   Names are typed, not proven. Match the time with CyberArk's own records.
+   Ask your admins to back up the history folder where your team cannot write.
+
+12. UPDATE TO A NEW VERSION
+   a. Ask everyone to finish and close their windows.
+   b. Copy the whole ops-agents folder to ops-agents-old\<old version>.
+   c. Delete everything in ops-agents except the config folder.
+   d. Extract the new zip somewhere else. Copy everything except its config
+      folder into ops-agents. If its notes mention new settings, add those by hand.
+   e. Run Test-Package.ps1, compare with the approval, and repeat step 7.
+   The history is separate, so an update never touches it.
+
+13. GO BACK TO AN EARLIER VERSION
+   a. Ask everyone to stop.
+   b. Rename ops-agents to ops-agents-bad.
+   c. Copy ops-agents-old\<version> to ops-agents.
+   d. Check that the copy still gives the team read-only rights, run
+      Test-Package.ps1, and compare it with that version's approval ticket.
+   This puts the old settings back too. It does not undo anything that was done on
+   a server: deleted files stay deleted.
+
+
+WHAT HAS NOT BEEN TESTED
+  Everything ran only on Linux with PowerShell 7, on made-up servers and files.
+  Not tested yet:
+  - Windows PowerShell 5.1, a real VDI, or Edge
+  - Windows Server 2019 and 2022, and real PowerShell remoting
+  - Real Red Hat 8 and 9 (look-alike systems were used), and real ssh
+  - CyberArk logins
+  - Running from a NAS, the folder rights in step 1, and signed scripts
+  - The Dynatrace steps, which come from documentation
+  That is why step 7 comes first, on non-production servers.
+
+SOURCE FOR STEP 3 (checked 2026-12-29)
+  https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies

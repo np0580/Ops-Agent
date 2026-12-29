@@ -1,0 +1,44 @@
+DISK CLEANUP RULES
+Copy of the online rules page. Confirmed by Nil on 2026-12-29.
+
+The agent reports what is using disk space and suggests deletions. Nothing is
+deleted until a person approves it.
+
+NEVER TOUCHED
+  1. Database servers. Any server with "DB" anywhere in its name, in upper or
+     lower case, is skipped before connecting: no check, no scan, no cleanup.
+  2. NAS drives mounted on a server: not scanned, measured or cleaned.
+  3. If SQL Server or Oracle Database is found on a server without
+     "DB" in its name, the agent stops there and only reports that.
+  On every other server, never suggested for deletion:
+  - Database and backup files: .mdf .ndf .ldf .bak .trn .dbf .dmp. Windows crash
+    dumps in the list below are the only .dmp exception.
+  - Application folders and data, user profiles, home directories
+  - Operating system files
+  - Security and audit logs, Windows event logs, /var/log/audit
+  - Files in use, and anything reached through a link
+  If one of these filled the disk, the agent shows its size and the team decides.
+
+WHAT MAY BE SUGGESTED (files older than)
+  Windows  Temporary files           C:\Windows\Temp                            7 days
+  Windows  IIS web logs              C:\inetpub\logs\LogFiles                  15 days
+  Windows  Windows Update downloads  C:\Windows\SoftwareDistribution\Download  30 days
+  Windows  Crash dumps               C:\Windows\MEMORY.DMP, C:\Windows\Minidump 30 days
+  Linux    Temporary files           /tmp                                      10 days
+  Linux    Temporary files           /var/tmp                                  30 days
+  Linux    Rotated logs              old logs in /var/log                      15 days
+  Linux    Crash dumps               /var/crash                                30 days
+  By hand only, because a system command chooses the files:
+  Windows update components (DISM), the Linux journal (15 days), the dnf cache.
+
+FROM WARNING TO CLEANUP
+  1. At 85% Dynatrace warns by email and in the Teams group chat. At 90% the
+     ServiceNow ticket is created as today. See docs\dynatrace-85-warning.txt.
+  2. A team member runs the scan. It changes nothing.
+  3. The report is saved, and added to the ticket if there is one.
+  4. The person running the agent sees the full path, size and date of every file
+     and approves or rejects it. No change request is needed.
+  5. Each approved file is checked again, then deleted if it still fits the rules.
+  6. The activity log keeps what was removed, when, by whom, and the free space
+     before and after.
+  Deleted files cannot be brought back, so the approval is the last safeguard.

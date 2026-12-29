@@ -1,0 +1,13 @@
+App,Service,Platform,Servers,MaxRestartMinutes,Notes
+,,Windows,@AFF,,
+,,Windows,@CLIENT,,
+,,Windows,@SPOOL,,
+,,Windows,@APP,,
+,,Windows,@MASTER,,
+,,Windows,@JOB,,
+,,Windows,@PDF,,
+,,Linux,@CASNT,,
+,,Linux,@CASAPI,,
+,,Linux,@DATAWEBAPI,,
+,,Linux,@DATTRACKER,,
+,,Linux,@DPAPI,,

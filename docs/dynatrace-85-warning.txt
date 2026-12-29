@@ -1,0 +1,68 @@
+DYNATRACE 85% DISK WARNING: SETUP STEPS
+Copy of the online page, 2026-12-29.
+
+An email and a Teams group chat message when a disk reaches 85%. The existing
+90% alert and its ServiceNow ticket are not changed.
+
+BEFORE YOU START
+  - The warning uses the Dynatrace event type Warning, which does not open a
+    problem. If your ServiceNow tickets are created from Dynatrace problems, 85%
+    will not create one. Confirm this with whoever manages that integration.
+  - Do not add 85% as a second Disk Edge policy. A disk follows only the first
+    policy it matches, so that could replace your 90% alert.
+
+1. CREATE THE 85% WARNING
+  1. Settings > Anomaly detection > Metric events > Add metric event.
+  2. Type Metric key, metric builtin:host.disk.usedPct
+  3. Static threshold 85, alert when the value is above it.
+  4. Leave out database servers with filters on the host name: does not contain
+     DB, and does not contain db. The match is case sensitive, so add any other
+     spelling you use.
+  5. Check the preview. If NAS drives appear, filter out their disk names too.
+  6. Title: Disk 85% warning
+     Put {dims} and {severity} in the description, so the message names the
+     server, the disk and the level.
+  7. Event type Warning, Allow merge off. Save.
+
+2. CREATE THE TEAMS WEBHOOK
+  1. In Teams, open Workflows and search for "Send webhook alerts to a chat". Do
+     not pick the versions limited to specific people or your organization,
+     because Dynatrace does not sign in as a person.
+  2. Choose the team's group chat, save, and copy the webhook link. Treat it like
+     a password: anyone who has it can post to the chat.
+  Dynatrace's guide only describes channels, while Microsoft's covers chats too.
+  If the test message does not arrive in the chat, use a channel instead.
+
+3. CONNECT DYNATRACE TO TEAMS
+  1. Settings > General > External requests: allow the host name from the webhook
+     link, for example *.api.powerplatform.com
+  2. Settings > Connections > Microsoft Teams: add a connection, paste the link.
+
+4. SEND THE EMAIL AND THE TEAMS MESSAGE
+  1. In Workflows, create a workflow with a Davis event trigger. Not a problem
+     trigger, because this warning does not open a problem.
+  2. State active, event name equals: Disk 85% warning
+  3. Add a Send email task (at most 10 addresses per field). The sender is
+     no-reply@apps.dynatrace.com, so allow it in your mail filter.
+  4. Add a Microsoft Teams task that uses the connection from section 3.
+
+5. TEST BEFORE RELYING ON IT
+  [ ] Limit the warning to one non-production server and set the threshold just
+      below its current level.
+  [ ] The email and the Teams message arrive and name the server and the disk.
+  [ ] No ServiceNow ticket is created.
+  [ ] Set the threshold back to 85 and remove the one-server limit.
+  [ ] The 90% alert and its ticket settings are unchanged.
+
+These steps come from the Dynatrace and Microsoft documentation and have not been
+tried in your environment. The documentation does not say outright that a Davis
+event trigger accepts Warning events, so the test matters. Menu names can differ.
+
+SOURCES (checked 2026-12-29)
+  https://docs.dynatrace.com/docs/platform/davis-ai/anomaly-detection/metric-events/metric-key-events
+  https://docs.dynatrace.com/docs/discover-dynatrace/platform/davis-ai/root-cause-analysis/concepts/events
+  https://docs.dynatrace.com/docs/observe/infrastructure-observability/hosts/configuration/anomaly-detection
+  https://docs.dynatrace.com/docs/analyze-explore-automate/workflows/build/trigger/event-trigger
+  https://docs.dynatrace.com/docs/analyze-explore-automate/workflows/actions/microsoft-teams
+  https://docs.dynatrace.com/docs/analyze-explore-automate/workflows/actions/email
+  https://support.microsoft.com/en-gb/office/create-incoming-webhooks-with-workflows-for-microsoft-teams-8ae491c7-0394-4861-ba59-055e33f75498

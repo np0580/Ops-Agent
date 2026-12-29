@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Agent activity</title>
+<meta name="claude:search" content="Interactive operations dashboard showing who ran which server agent, where, when and with what result. A question box that answers from the log by fixed rules, a server map grouped by server type, a timeline you drag across to zoom, and a run list; opening a run replays it step by step. Deep teal header over a plain page. Also called an audit trail or activity log viewer.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/* Self-contained on purpose: no fonts, scripts or images from outside. */
+:root{color-scheme:light;--bg:#fff;--ink:#0d2830;--dim:#53686f;--line:#dbe5e8;--card:#fff;--soft:#eef5f6;--focus:#0d2830;--shade:#0d283014;--sel:#0d28300d;
+--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s0:#7b8c93;
+--band:#0a2c35;--band2:#113c47;--bandline:#2a5661;--bandink:#f0f8fa;--banddim:#a9c5cc;--sky:#6fd0ee;
+--good:#0a7d1c;--warn:#fbb315;--crit:#dc3c3d;--run:#2370cd}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#07191f;--ink:#e6f0f2;--dim:#9db3ba;--line:#21404a;--card:#0e2830;--soft:#10303a;--focus:#fff;--shade:#ffffff1c;--sel:#ffffff0f;--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#07191f;--ink:#e6f0f2;--dim:#9db3ba;--line:#21404a;--card:#0e2830;--soft:#10303a;--focus:#fff;--shade:#ffffff1c;--sel:#ffffff0f;--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,-apple-system,sans-serif;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.wrap{max-width:1320px;margin:auto;padding-inline:clamp(16px,3.5vw,40px)}
+h1{font-size:clamp(28px,3.4vw,42px);line-height:1.08;margin:0 0 6px;font-weight:700;text-wrap:balance}
+h2{font-size:19px;margin:0;line-height:1.3}
+p{margin:0}
+.plain{all:unset;box-sizing:border-box;cursor:pointer}.plain:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+
+/* ---- top band ---- */
+header{background:var(--band);color:var(--bandink);padding-block:clamp(18px,2.4vw,32px);--focus:var(--sky)}
+.top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,44px)}
+.lead p{color:var(--banddim)}
+#sample{display:inline-block;background:var(--sky);color:var(--band);padding:3px 12px;border-radius:6px;font-weight:600;font-size:14px;margin-bottom:14px}
+.kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:20px 0}
+.kpi button{display:flex;flex-direction:column;padding:12px 14px 0;border-radius:12px;background:var(--band2);overflow:hidden;transition:background .15s,transform .15s}
+.kpi button:hover{background:#19505e;transform:translateY(-2px)}
+.kpi button[aria-pressed=true]{background:var(--sky);color:var(--band)}
+.kpi b{display:block;font-size:34px;line-height:1.05;font-weight:700}
+.kpi span{font-size:15px}
+.kpi svg{display:block;width:calc(100% + 28px);margin:auto -14px 0;flex:none;height:36px;padding-top:6px}
+.top>div{display:flex;flex-direction:column}
+.bot{background:var(--band2);border-radius:16px;padding:16px;display:flex;flex-direction:column;flex:1;min-height:440px}
+.bothead{display:flex;gap:13px;align-items:center;margin-bottom:12px}.bothead small{color:var(--banddim);font-size:13px;display:block;line-height:1.35}
+#orb{flex:none;width:42px;height:42px;border-radius:50%;background:radial-gradient(circle at 34% 30%,#e9fbff 0 9%,var(--sky) 34%,#1f7f9c 72%,#125468);position:relative;animation:breathe 3.6s ease-in-out infinite}
+#orb::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2px solid transparent;border-top-color:var(--sky);opacity:0}
+#orb.busy::after{opacity:1;animation:spin .7s linear infinite}@keyframes spin{to{transform:rotate(1turn)}}@keyframes breathe{50%{transform:scale(1.07)}}
+#talk{flex:1 1 220px;height:220px;overflow:auto;position:relative;padding-right:6px}
+.me{background:var(--sky);color:var(--band);border-radius:14px 14px 4px 14px;padding:8px 14px;width:fit-content;max-width:88%;margin:10px 0 10px auto;overflow-wrap:anywhere}
+.say{background:var(--band);border-radius:4px 14px 14px 14px;padding:12px 14px;margin-bottom:8px;overflow-wrap:anywhere}
+.say .work{color:var(--banddim);font-size:14px;margin-bottom:4px}.by{color:var(--banddim);font-size:13px;display:block;margin-top:8px}
+.w{animation:word .25s ease-out both}@keyframes word{from{opacity:0}}
+.hitrun{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;padding:7px 8px;border-radius:8px;font-size:15px;margin-top:4px}.hitrun:hover{background:var(--band2)}
+.hitrun em{font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hitrun small{color:var(--banddim);font-size:14px}
+.showall{color:var(--sky);font-weight:600;padding:8px;font-size:15px}.showall:hover{text-decoration:underline}
+.ideas{display:flex;flex-wrap:wrap;gap:7px;padding:8px 0}.ideas button{border:1px solid var(--bandline);border-radius:99px;padding:5px 12px;font-size:14px}.ideas button:hover{background:#19505e;border-color:var(--sky)}
+#ask{display:flex;gap:8px}#ask input{flex:1;height:46px;border-radius:10px;border:1px solid var(--bandline);background:var(--band);color:var(--bandink);padding:0 14px}#ask input::placeholder{color:var(--banddim)}
+#ask .btn{height:46px;background:var(--sky);color:var(--band);border:0;font-weight:600;padding:0 20px}#ask .btn:hover{background:#9be0f5}
+.maphead{display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:space-between;align-items:center;margin-bottom:10px}
+.maphead label{font-size:14px;color:var(--banddim);display:flex;gap:7px;align-items:center;cursor:pointer;min-height:32px}
+.maphead input{accent-color:var(--sky);width:17px;height:17px}
+#map{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:10px}
+.type{background:var(--band2);border:1px solid transparent;border-radius:12px;padding:8px 10px 10px;transition:opacity .2s}
+.type.on{border-color:var(--sky)}.type.off{opacity:.42}
+.type>button{display:flex;justify-content:space-between;width:100%;font-weight:600;font-size:14px;padding:3px 0 6px}
+.type>button:hover{color:var(--sky)}.type>button small{font-weight:400;color:var(--banddim);font-size:13px}
+.tiles{display:flex;flex-wrap:wrap;gap:5px}
+.tile{display:inline-flex;align-items:center;gap:5px;height:26px;border-radius:6px;font-size:13px;background:#ffffff14;padding-right:8px;transition:transform .12s,background .12s}
+.tile:hover{transform:scale(1.08);background:#ffffff30}
+.tile[aria-pressed=true]{background:var(--sky);color:var(--band)}
+.tile.idle{color:var(--banddim);background:transparent;box-shadow:inset 0 0 0 1px var(--bandline)}
+.tile .ic.none{display:none}.compact .tile .ic.none{display:inline-grid}.tile.idle{padding-left:8px}.tile .ic{border-radius:6px;width:26px;height:26px}
+.compact .tile{padding:0}.compact .tile em{display:none}
+.compact .tile[aria-pressed=true]{outline:3px solid var(--sky)}
+.tile em{font-style:normal;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.key{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:12px;font-size:13px;color:var(--banddim)}
+.key span{display:inline-flex;align-items:center;gap:6px}.key .ic{width:18px;height:18px;font-size:12px}
+.ic{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;font-size:13px;font-weight:700;font-style:normal;color:#fff;background:#60737a}
+.ic.ok{background:var(--good)}.ic.failed,.ic.unfinished{background:var(--crit)}.ic.partial,.ic.refused{background:var(--warn);color:#0b0b0b}.ic.running{background:var(--run)}.ic.none{background:transparent;color:inherit}
+
+/* ---- filters ---- */
+.filters{position:sticky;top:0;z-index:3;background:var(--bg);border-bottom:1px solid var(--line);padding-block:12px}
+.frow{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.frow label{display:grid;font-size:14px;color:var(--dim);flex:1 1 118px}.frow .q{flex:2 1 200px}
+select,input[type=search],.btn{height:44px;border:1px solid var(--line);border-radius:9px;background:var(--card);padding:0 11px;color:var(--ink)}
+.btn{cursor:pointer;transition:background .15s}.btn:hover{background:var(--soft)}.btn:disabled{opacity:.45;cursor:default}
+.btn.main{background:var(--band);color:var(--bandink);border-color:var(--bandline)}.btn.main:hover{background:var(--band2)}
+#chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#chips button{background:var(--soft);border-radius:99px;padding:5px 14px;font-size:14px}#chips button:hover{background:var(--line)}
+#chips i{font-style:normal;margin-left:8px;color:var(--dim)}
+
+/* ---- timeline ---- */
+.sec{padding-top:26px}
+.bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{padding:7px 14px;font-size:14px}.seg button:hover{background:var(--soft)}.seg button[aria-pressed=true]{background:var(--band);color:var(--bandink)}
+.seg button:focus-visible{outline-offset:-3px}
+#hint{color:var(--dim);font-size:14px;margin:2px 0 8px}
+#time:focus-visible{outline:none}#time{display:block;width:100%;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+#time text{fill:var(--dim);font-size:13px}#time text.lane{fill:var(--ink);font-size:14px;cursor:pointer}#time text.lane:hover{text-decoration:underline}
+#time .col{fill:transparent;cursor:pointer}#time .col:hover,#time .col:focus{fill:var(--shade);outline:none}
+#time .bub{cursor:pointer;transition:opacity .12s}#time .bub:hover{opacity:.75}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--dim);margin-top:8px}
+.legend span i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px}
+
+/* ---- run list ---- */
+table{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}
+th{text-align:left;font-size:14px;color:var(--dim);font-weight:600}th button:hover{color:var(--ink)}
+th,td{padding:10px 12px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}td{overflow-wrap:anywhere}
+td small{display:block;color:var(--dim);font-size:13px}
+tr.run{cursor:pointer;transition:background .12s}tr.run:hover{background:var(--soft)}tr.run.on{background:var(--soft);box-shadow:inset 4px 0 var(--s1)}
+tr.run td:first-child{padding-left:12px}th:first-child{padding-left:12px}
+.open{font-weight:600;font-variant-numeric:tabular-nums}.open:hover{text-decoration:underline}
+.st{display:inline-flex;gap:8px;align-items:center;white-space:nowrap;font-weight:600}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px}
+.empty{padding:36px 0;color:var(--dim)}
+footer{color:var(--dim);font-size:14px;padding-block:22px 44px}
+
+/* ---- run panel ---- */
+#panel{position:fixed;inset:0 0 0 auto;width:min(560px,100vw);background:var(--bg);color:var(--ink);box-shadow:-12px 0 40px #0005;z-index:6;display:flex;flex-direction:column;animation:in .22s ease-out}
+@keyframes in{from{transform:translateX(60px);opacity:0}}
+.phead{background:var(--band);color:var(--bandink);padding:16px 20px 18px;--focus:var(--sky)}
+.phead h2{font-size:23px;margin:12px 0 4px;overflow-wrap:anywhere}.phead p{color:var(--banddim)}
+.phead nav{display:flex;gap:8px;justify-content:space-between}.phead nav div{display:flex;gap:8px}
+.phead .btn{background:var(--band2);color:var(--bandink);border-color:transparent}.phead .btn:hover{background:#19505e}
+.route{display:grid;grid-template-columns:minmax(0,1fr) 26px minmax(0,1fr) 26px minmax(0,1.3fr);align-items:center;margin-top:16px;font-size:14px}
+.node{background:var(--band2);border-radius:10px;padding:9px 11px;overflow-wrap:anywhere}.node small{display:block;color:var(--banddim);font-size:13px}
+.wire{height:2px;background:linear-gradient(90deg,var(--sky) 60%,transparent 0) 0/10px;margin:0 3px}
+.playing .wire{animation:flow .5s linear infinite}@keyframes flow{to{background-position:10px}}
+.node ul{list-style:none;margin:0;padding:0;max-height:120px;overflow:auto}.node li{display:flex;gap:7px;align-items:center;padding:2px 0}.node li .ic{width:20px;height:20px;font-size:12px}
+.pbody{overflow:auto;padding:16px 20px 28px;flex:1}
+.replay{display:flex;gap:12px;align-items:center;margin-bottom:14px}.replay input{flex:1;accent-color:var(--s1)}.replay output{font-size:14px;color:var(--dim);white-space:nowrap}
+.plan{margin:0 0 12px;padding:10px 14px;border-radius:10px;background:var(--soft)}
+.alarm{border:2px solid var(--crit)}.flag{color:var(--crit);font-weight:600;font-size:13px;display:block;margin-top:3px}:root[data-theme=dark] .flag{color:#ff8a8a}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .flag{color:#ff8a8a}}
+ol{list-style:none;margin:0 0 18px 6px;padding:0;border-left:2px solid var(--line)}
+ol li{padding:0 0 14px 20px;position:relative;transition:opacity .25s}
+ol li::before{content:"";position:absolute;left:-7px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--s0);box-shadow:0 0 0 3px var(--bg)}
+ol li.ok::before{background:var(--good)}ol li.bad::before{background:var(--crit)}ol li.stop::before{background:var(--warn)}ol li.yes::before{background:var(--run)}
+ol li.wait{opacity:.22}ol li.now b{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
+ol time{color:var(--dim);font-variant-numeric:tabular-nums;margin-right:9px;font-size:14px}ol p{margin:2px 0 0;font-size:14px;color:var(--dim);overflow-wrap:anywhere}
+summary{cursor:pointer;font-size:14px}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 18px;margin:0 0 16px;border-top:1px solid var(--line);padding-top:16px}
+dt{font-size:13px;color:var(--dim)}dd{margin:0;overflow-wrap:anywhere}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+#tip{position:fixed;pointer-events:none;background:#0a2c35;color:#f0f8fa;border:1px solid #2a5661;padding:9px 13px;border-radius:9px;font-size:14px;z-index:9;max-width:290px;overflow-wrap:anywhere}
+#tip i{display:inline-block;width:12px;height:3px;margin-right:7px;vertical-align:middle}#tip small{display:block;color:#a9c5cc;font-size:13px}
+@media(max-width:1000px){.top{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){#talk{height:auto;max-height:440px;flex:none}.bot{min-height:0}.kpi{grid-template-columns:1fr 1fr}.filters{position:static}#map{grid-template-columns:1fr 1fr}
+#runs thead{display:none}#runs tr.run{display:grid;padding:10px 0;border-bottom:1px solid var(--line)}#runs tr.run td{border:0;padding:2px 12px}}
+@media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
+@media print{.filters,.bar .btn,#panel,#hint{display:none!important}}
+</style></head><body>
+<header><div class="wrap">
+<div id="sample" hidden>Sample data. These people, servers and runs are made up.</div>
+<div class="lead"><div><h1 id="head">Agent activity</h1><p id="sub"></p></div></div><div class="kpi" id="kpi"></div>
+<div class="top"><div>
+<section class="bot" aria-label="Ask the activity log"><div class="bothead"><span id="orb" aria-hidden="true"></span><div><h2>Ask the activity log</h2><small id="aimode"></small></div></div>
+<form id="ask"><input id="ask-q" autocomplete="off" aria-label="Your question" placeholder="Who restarted a service yesterday?"><button class="btn">Ask</button></form><div id="ideas"></div><div id="talk" aria-live="polite" tabindex="0"></div>
+</section></div>
+<div><div class="maphead"><h2>Servers by type</h2><label><input type="checkbox" id="names"> Show names</label></div>
+<div id="map"></div><div class="key" id="key"></div></div></div></div></header>
+<div class="filters"><div class="wrap"><div class="frow">
+<label>Period<select id="f-range"><option value="1">Today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="0">Everything loaded</option></select></label>
+<label>Server type<select id="f-type"></select></label>
+<label>Server<select id="f-server"></select></label>
+<label>Agent<select id="f-agent"></select></label>
+<label>Person<select id="f-person"></select></label>
+<label>Result<select id="f-state"></select></label>
+<label class="q">Search<input id="f-q" type="search" placeholder="Service, ticket, path, run ID"></label></div>
+<div id="chips"></div></div></div>
+<main class="wrap">
+<section class="sec"><div class="bar"><h2>When agents ran</h2><div class="seg" id="lanes" role="group" aria-label="Rows"><button class="plain" data-lane="agent">By agent</button><button class="plain" data-lane="person">By person</button><button class="plain" data-lane="type">By server type</button></div></div>
+<p id="hint">Drag across the chart to zoom in. Click a circle to see those runs.</p>
+<svg id="time" role="group" aria-label="Runs over time"></svg><div class="legend" id="legend"></div></section>
+<section class="sec"><div class="bar"><h2 id="count"></h2><button class="btn" id="csv">Save this list as CSV</button></div>
+<table id="runs"><thead><tr><th><button class="plain" data-sort="d">Started</button></th><th><button class="plain" data-sort="person">Person</button></th><th><button class="plain" data-sort="agent">Agent</button></th><th>What was done</th><th>Servers</th><th><button class="plain" data-sort="state">Result</button></th></tr></thead><tbody></tbody></table>
+<div class="bar" id="pager"></div></section>
+<footer id="foot"></footer>
+</main>
+<aside id="panel" role="dialog" aria-label="Run details" tabindex="-1" hidden></aside>
+<div id="tip" hidden></div>
+<script id="info" type="application/json">@@INFO@@</script>
+<script id="planned" type="text/plain">@@PLANNED@@</script>
+<script id="activity" type="text/plain">@@ACTIVITY@@</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const two=n=>String(n).padStart(2,'0'),uniq=a=>[...new Set(a.filter(Boolean))],pl=(n,w)=>n.toLocaleString()+' '+w+(n===1?'':'s');
+const hm=d=>two(d.getHours())+':'+two(d.getMinutes()),hms=d=>hm(d)+':'+two(d.getSeconds());
+const dshow=d=>d.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}),dmon=d=>d.toLocaleDateString(undefined,{day:'numeric',month:'short'});
+const dur=s=>s<60?pl(s,'second'):s<3600?Math.floor(s/60)+' min '+s%60+' s':Math.floor(s/3600)+' h '+Math.floor(s%3600/60)+' min';
+const CALM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// One JSON object per line, as described in docs\activity-log.txt.
+let BADLINES=0;
+const read=id=>$(id).textContent.split('\n').filter(t=>t.trim()).flatMap(t=>{try{const o=JSON.parse(t);if(o&&typeof o==='object')return[o]}catch{}BADLINES++;return[]});
+const D=JSON.parse($('info').textContent),LINES=read('activity'),PLANNED=read('planned');
+const NOW=new Date(D.now),PAGE=50,STALE_HOURS=4,NOTYPE='No type set';
+const AG=[['disk-cleanup','Disk cleanup','s1'],['cpu-memory','CPU and memory','s2'],['service-control','Service control','s3'],['event-log','Event log','s4']];
+const agName=a=>AG.find(x=>x[0]===a)?.[1]??a,agCol=a=>AG.find(x=>x[0]===a)?.[2]??'s0';
+const ST={ok:['✓','Succeeded'],failed:['✕','Failed'],unfinished:['!','Did not finish'],running:['…','Still running'],partial:['!','Partly done'],refused:['–','Refused'],cancelled:['–','Cancelled'],none:['','No runs']};
+const BAD=['failed','unfinished'];
+const ic=s=>`<i class="ic ${s}" aria-hidden="true">${ST[s][0]}</i>`,badge=s=>`<span class="st">${ic(s)}${ST[s][1]}</span>`;
+
+// Server types come from config\server-groups.csv. A server can have several.
+const GROUPS=(D.groups||[]).map(g=>({name:g.name,servers:uniq(String(g.servers).split(';').map(s=>s.trim().toUpperCase()))}));
+const sameServer=(a,b)=>a===b||!(a.includes('.')&&b.includes('.'))&&a.split('.')[0]===b.split('.')[0];
+const typeMemo=new Map();
+function typesOf(s){if(!typeMemo.has(s)){const t=GROUPS.filter(g=>g.servers.some(x=>sameServer(x,s))).map(g=>g.name);typeMemo.set(s,t.length?t:[NOTYPE])}return typeMemo.get(s)}
+
+// Group log lines into runs. Every number on the page comes from these.
+const spell=new Map(),same=v=>{v=String(v||'').trim();const k=v.toLowerCase();if(!spell.has(k))spell.set(k,v);return spell.get(k)};
+const key=l=>[l.Server,l.Action,l.Target].join('|').toLowerCase();
+// The result for a set of lines: a whole run, or one server in it.
+function outcome(ls,ended,live){const ev=e=>ls.filter(l=>l.Event===e),acts=ev('action'),starts=ev('action-start');
+  const left=acts.map(key),open=starts.filter(x=>{const i=left.indexOf(key(x));if(i<0)return true;left.splice(i,1)});
+  const began=new Set(starts.map(key)),changed=acts.some(l=>l.Result==='ok'&&began.has(key(l))),no=ev('declined').length,skip=ev('skipped').length;
+  const s=acts.some(l=>l.Result==='failed')?'failed':open.length?(live?'running':'unfinished'):live&&!ended?'running':!ended?'unfinished':no&&!changed?'cancelled':skip&&!acts.length?'refused':no||skip?'partial':'ok';
+  return{s,open,changed,skip}}
+const groups=new Map();
+for(const l of LINES){l.d=new Date(l.TimeUtc);if(isNaN(l.d)||!l.RunId){BADLINES++;continue}
+  l.Server=String(l.Server||'').toUpperCase();l.Person=same(l.Person);l.Items=[].concat(l.Items||[]);
+  if(!groups.has(l.RunId))groups.set(l.RunId,[]);groups.get(l.RunId).push(l)}
+const RUNS=[...groups].map(([id,ls])=>{ls.sort((a,b)=>a.Seq-b.Seq);
+  const f=ls[0],z=ls[ls.length-1],end=ls.find(l=>l.Event==='run-end'),live=!end&&NOW-z.d<STALE_HOURS*36e5,o=outcome(ls,!!end,live);
+  o.open.forEach(l=>l.open=true);
+  const servers=uniq(ls.map(l=>l.Server)),steps=ls.filter(l=>l.Event==='action'||l.Event==='declined'||l.open);
+  // A server with finished lines keeps its own result even if the run stopped later.
+  const per=Object.fromEntries(servers.map(s=>[s,outcome(ls.filter(l=>l.Server===s),true,live).s]));
+  return{id,ls,d:f.d,end:end?.d,person:f.Person||'(not recorded)',agent:f.Agent||'(not recorded)',account:f.Account,from:f.TerminalServer,client:f.ClientName,target:f.TargetAccount,
+    ticket:f.Ticket,reason:f.Reason,version:f.Version,files:uniq(ls.map(l=>l.FileCheck)).filter(x=>x!=='ok').join('; '),servers,types:uniq(servers.flatMap(typesOf)),per,state:end?.Result==='failed'?'failed':o.s,changed:o.changed,skip:o.skip,live,
+    gap:ls.some((l,i)=>l.Seq!==i+1),planned:PLANNED.filter(p=>p.RunId===id),what:uniq(steps.map(l=>[l.Action,l.Target].filter(Boolean).join(' '))),tried:uniq(ls.filter(l=>l.Event==='skipped').map(l=>[l.Action,l.Target].filter(Boolean).join(' ')))[0],
+    text:(ls.map(l=>Object.values(l).join(' ')).join(' ')+' '+servers.flatMap(typesOf).join(' ')).toLowerCase()}
+}).sort((a,b)=>b.d-a.d);
+const BYID=new Map(RUNS.map(r=>[r.id,r]));
+
+// ---- filters ----
+const F0={range:'30',from:0,to:0,type:'',server:'',agent:'',person:'',state:'',q:'',ids:null,asked:''},F={...F0};
+let page=0,lane='agent',sort='d',desc=true,SHOWN=[];
+const inState=(r,s)=>!s||(s==='attention'?BAD.includes(r.state):s==='changed'?r.changed:s==='stopped'?r.skip>0:s==='files'?!!r.files:r.state===s);
+const midnight=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d};
+function span(){ // the period on screen, as [start, end)
+  if(F.from)return[F.from,F.to];const e=midnight(NOW);e.setDate(e.getDate()+1);
+  let s=new Date(e);if(F.range==='0')s=midnight(RUNS.length?RUNS[RUNS.length-1].d:NOW);else s.setDate(s.getDate()-F.range);return[+s,+e]}
+function pick(...skip){const[a,b]=skip.includes('time')?chartSpan():span(),has=k=>F[k]&&!skip.includes(k),w=F.q.toLowerCase().split(/\s+/).filter(Boolean);
+  return RUNS.filter(r=>r.d>=a&&r.d<b&&(!has('type')||r.types.includes(F.type))&&(!has('server')||r.servers.includes(F.server))&&(!has('agent')||r.agent===F.agent)
+    &&(!has('person')||r.person===F.person)&&(!has('state')||inState(r,F.state))&&(!F.ids||F.ids.has(r.id))&&w.every(x=>r.text.includes(x)))}
+const STN={attention:'Failed or unfinished',changed:'Changed a server',stopped:'Had a server refused',files:'Files not as approved'},stName=v=>STN[v]??ST[v][1];
+const TYPES=[...GROUPS.map(g=>g.name),...(RUNS.some(r=>r.types.includes(NOTYPE))?[NOTYPE]:[])];
+const SERVERS=uniq([...RUNS.flatMap(r=>r.servers),...GROUPS.flatMap(g=>g.servers)]).filter((s,i,a)=>s.includes('.')||!a.some(x=>x!==s&&x.startsWith(s+'.'))||RUNS.some(r=>r.servers.includes(s))).sort();
+function fill(id,all,vals,name=v=>v){$(id).innerHTML=`<option value="">${all}</option>`+vals.map(v=>`<option value="${esc(v)}">${esc(name(v))}</option>`).join('')}
+fill('f-type','All types',TYPES);fill('f-server','All servers',SERVERS);fill('f-agent','All agents',uniq([...AG.map(a=>a[0]),...RUNS.map(r=>r.agent)]),agName);
+fill('f-person','Everyone',uniq(RUNS.map(r=>r.person)).sort());fill('f-state','Any result',['attention','changed','stopped','files',...Object.keys(ST).filter(s=>s!=='none')],stName);
+const spanName=()=>{const[a,b]=span(),x=new Date(a),y=new Date(b-1);return b-a<=36e5?`${dmon(x)}, ${hm(x)} to ${hm(new Date(b))}`:+midnight(a)===+midnight(b-1)?(b-a>80e6?dmon(x):`${dmon(x)}, ${hm(x)} to ${hm(new Date(b))}`):`${dmon(x)} to ${dmon(y)}`};
+function change(o){Object.assign(F,o);page=0;draw()}
+
+function draw(){
+  for(const k of['range','type','server','agent','person','state'])$('f-'+k).value=F[k];
+  if($('f-q').value.trim()!==F.q)$('f-q').value=F.q;
+  const names={time:F.from&&spanName(),type:F.type,server:F.server,agent:F.agent&&agName(F.agent),person:F.person,state:F.state&&stName(F.state),q:F.q&&`“${F.q}”`,ids:F.ids&&`Answer to “${F.asked}”`};
+  const on=Object.entries(names).filter(x=>x[1]);$('chips').hidden=!on.length;
+  $('chips').innerHTML=on.map(([k,v])=>`<button class="plain" data-drop="${k}" aria-label="Remove filter ${esc(v)}">${esc(v)}<i aria-hidden="true">✕</i></button>`).join('')+(on.length>1?'<button class="plain" data-drop="all">Clear all</button>':'');
+  const K=pick('state'),bad=K.filter(r=>BAD.includes(r.state));
+  $('head').textContent=!RUNS.length?'No agent activity recorded yet':bad.length?pl(bad.length,'run')+(bad.length===1?' needs':' need')+' attention':'No failed or unfinished runs';
+  const per=F.from?`in ${spanName()}`:F.range==='0'?'in everything loaded':F.range==='1'?'today':'in the last '+F.range+' days',np=uniq(K.map(r=>r.person)).length;
+  $('sub').textContent=`${pl(K.length,'agent run')} ${per}, by ${np===1?'1 person':np+' people'} on ${pl(uniq(K.flatMap(r=>r.servers)).length,'server')}.`;
+  kpis(K);brief(K,bad);map();time();list();
+}
+const last={};
+function kpis(K){const[a,b]=span(),N=24;
+  $('kpi').innerHTML=[['','All runs'],['attention',STN.attention],['changed',STN.changed],['stopped',STN.stopped]].map(([s,t])=>{
+    const R=K.filter(r=>inState(r,s)),c=Array(N).fill(0);for(const r of R)c[Math.min(N-1,Math.floor((r.d-a)/(b-a)*N))]++;const m=Math.max(1,...c);
+    const pts=c.map((v,i)=>`${(i/(N-1)*200).toFixed(1)},${(28-v/m*24).toFixed(1)}`).join(' ');
+    return`<button class="plain" data-k="state" data-v="${s}" aria-pressed="${F.state===s}"><b data-n="${R.length}" data-id="${s}">${R.length.toLocaleString()}</b><span>${t}</span><svg viewBox="0 0 200 30" preserveAspectRatio="none" aria-hidden="true"><polygon points="0,30 ${pts} 200,30" fill="currentColor" opacity=".18"/><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" opacity=".7"/></svg></button>`}).join('');
+  if(!CALM)for(const el of $('kpi').querySelectorAll('b')){const to=+el.dataset.n,from=last[el.dataset.id]??0,t0=performance.now();last[el.dataset.id]=to;if(from===to)continue;
+    const f=t=>{const p=Math.min(1,(t-t0)/450);el.textContent=Math.round(from+(to-from)*(1-(1-p)**3)).toLocaleString();if(p<1&&el.isConnected)requestAnimationFrame(f)};requestAnimationFrame(f)}}
+
+// ---- ask the log: answers come from fixed rules over the log, no AI model ----
+const RX=s=>s.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const ACTIONS=uniq(LINES.map(l=>String(l.Action||'').toLowerCase())),TARGETS=uniq(LINES.map(l=>String(l.Target||''))).filter(t=>t.length>2&&!/^[a-z]:$/i.test(t));
+const PAST={restart:'restarted',stop:'stopped',start:'started',delete:'deleted',scan:'scanned',status:'checked the status of',check:'checked',read:'read'};
+const WORDS={restart:'restart(s|ed|ing)?|rebooted',stop:'stop(s|ped|ping)?',start:'start(s|ed|ing)?',delete:'delet(e|es|ed|ing|ion)|clean(ed|up|s)?|removed',scan:'scan(s|ned|ning)?',status:'status'};
+const DAYS7=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'],MON=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+const and=(a,n=4)=>a.length>n?a.slice(0,n).join(', ')+` and ${a.length-n} more`:a.length>1?a.slice(0,-1).join(', ')+' and '+a[a.length-1]:a[0]||'';
+const when=d=>{const n=Math.round((midnight(NOW)-midnight(d))/DAY);return(n===0?'today':n===1?'yesterday':'on '+dmon(d))+' at '+hm(d)};
+const past=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+// One plain sentence about a run, or about only the lines that matched.
+function tell(r,ls){ls=ls||r.ls.filter(l=>l.Event==='action'||l.open);const chg=ls.filter(l=>!['status','check','scan','read'].includes(l.Action)),use=chg.length?chg:ls,l=use[0],w=when(r.d);
+  if(!l){const x=r.ls.find(y=>y.Event==='declined'||y.Event==='skipped');if(x&&x.Action)return`${w}, ${r.person} asked to ${x.Action==='status'?'see the status of':x.Action} ${x.Target?x.Target+' ':''}on ${x.Server}, and it was ${x.Event==='skipped'?'refused':'not approved'}`}
+  if(!l)return`${w}, ${r.person} used ${agName(r.agent)}: ${ST[r.state][1].toLowerCase()}`;
+  const S=x=>and(uniq(x.map(y=>y.Server)),3),bad=use.filter(x=>x.Result==='failed'),open=use.filter(x=>x.open),ok=use.filter(x=>x.Result==='ok'),t=l.Target?l.Target+' ':'';
+  return`${w}, ${r.person} `+[ok.length&&`${PAST[l.Action]||l.Action+':'} ${t}on ${S(ok)}`,bad.length&&`tried to ${l.Action} ${t}on ${S(bad)}, and it failed`,open.length&&(r.live?`is running ${l.Action} ${t}on ${S(open)}`:`began to ${l.Action} ${t}on ${S(open)}, and it was never confirmed finished`)].filter(Boolean).join('; ')}
+const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
+
+function understand(text,prev){let q=' '+text.toLowerCase().replace(/[?!,;“”"]/g,' ').replace(/\.(\s|$)/g,' ').replace(/\s+/g,' ')+' ';const u={text,heard:[]};
+  const eat=(rx,g='i')=>{const m=new RegExp(`(?<![a-z0-9_])(?:${rx})(?![a-z0-9_])`,g).exec(q);if(m)q=q.slice(0,m.index)+' '+q.slice(m.index+m[0].length);return m};
+  const any=a=>[...a].sort((x,y)=>y.length-x.length).filter(v=>eat(RX(v)));
+  u.follow=!!eat('^\\s*(and|what about|how about)');
+  u.order=/^\s*(please )?(restart|stop|start|delete|clean|scan|reboot|kill)\s/.test(q);
+  // exact names first, so the words inside them are not read as something else
+  const tk=eat('(inc|chg|ritm|req|prb|task)\\d{4,}')||eat('\\d{8}-\\d{6}-[0-9a-f]{6}');if(tk)u.find=tk[0].trim();
+  u.targets=any(TARGETS);
+  u.servers=any(SERVERS);for(const s of SERVERS)if(s.includes('.')&&!u.servers.includes(s)&&eat(RX(s.split('.')[0])))u.servers.push(s);
+  const time=(a,b,name)=>{u.a=+a;u.b=+b;u.when=name},T0=midnight(NOW),T1=past(T0,1),wk=past(T0,-((T0.getDay()+6)%7));let m;
+  if(m=eat('(at|around|about) (\\d{1,2})[:.](\\d\\d)( ?[ap]m)?|(\\d{1,2}):(\\d\\d)( ?[ap]m)?')){let h=+(m[2]??m[5]);const p=(m[4]||m[7]||'').trim();if(p==='pm'&&h<12)h+=12;if(p==='am'&&h===12)h=0;const mi=+(m[3]??m[6]);if(h<24&&mi<60)u.clock=[h,mi]}
+  if(eat('yesterday'))time(past(T0,-1),T0,'yesterday');else if(eat('today|this morning|this afternoon'))time(T0,T1,'today');
+  else if(eat('this week'))time(wk,T1,'this week');else if(eat('last week'))time(past(wk,-7),wk,'last week');
+  else if(eat('this month'))time(new Date(T0.getFullYear(),T0.getMonth(),1),T1,'this month');else if(eat('last month'))time(new Date(T0.getFullYear(),T0.getMonth()-1,1),new Date(T0.getFullYear(),T0.getMonth(),1),'last month');
+  else if(m=eat('(last|past) (\\d{1,3}) (hour|day|week)s?'))time(m[3]==='hour'?NOW-m[2]*36e5:past(T1,-m[2]*(m[3]==='week'?7:1)),T1,`in the last ${pl(+m[2],m[3])}`);
+  else if(m=eat(`(on |last )?(${DAYS7.join('|')})`)){let n=(T0.getDay()-DAYS7.indexOf(m[2])+7)%7||7;time(past(T0,-n),past(T0,1-n),'on '+dshow(past(T0,-n)))}
+  else if(m=eat(`(on )?(${MON.join('|')})[a-z]* (\\d{1,2})(st|nd|rd|th)?`)||eat(`(on )?(\\d{1,2})(st|nd|rd|th)? (${MON.join('|')})[a-z]*`)){const mo=MON.indexOf(MON.includes(m[2])?m[2]:m[4]),da=+(MON.includes(m[2])?m[3]:m[2]);let d=new Date(T0.getFullYear(),mo,da);if(d>NOW)d=new Date(T0.getFullYear()-1,mo,da);time(d,past(d,1),'on '+dshow(d))}
+  const ppl=uniq(RUNS.map(r=>r.person)),tok=new Map();for(const p of ppl)for(const w of p.toLowerCase().split(/[^a-z0-9]+/))if(w.length>1)tok.set(w,[...(tok.get(w)||[]),p]);
+  u.people=any(ppl);for(const[w,p]of tok)if(p.length===1&&!u.people.includes(p[0])&&eat(RX(w)+"('s)?"))u.people.push(p[0]);
+  // A name that looks like a server but is in no list must not be ignored quietly.
+  const un=/(?<![a-z0-9_.-])([a-z][a-z_-]*\d+[a-z0-9.-]*)(?![a-z0-9_])/.exec(q);if(un)u.unknown=un[1].toUpperCase();
+  u.agents=[['disk-cleanup','disk( cleanup)?|space'],['cpu-memory','cpu( and memory)?|memory'],['event-log','event( log| viewer)?s?'],['service-control','service control']].filter(x=>eat(x[1])).map(x=>x[0]);
+  u.live=(u.targets.length||u.servers.length)&&/\b(is|are) .*\b(running|up|down)\b/.test(' '+text.toLowerCase());if(u.live)eat('running|up|down');
+  u.alert=!!eat('alerts?|expected|false|dynatrace|planned');
+  if(u.alert)eat('tickets?|expected');
+  if(eat('(file check|files? (changed|differ)|changed files|unapproved( version| files)?|approved release)'))u.state='files';else if(eat('fail(s|ed|ures?|ing)?|wrong|errors?|problems?|attention|broken?|issues?'))u.state='attention';else if(eat('refused?|refusals|blocked|skipped|denied'))u.state='stopped';
+  else if(eat('cancel(l?ed)?|declined|not approved'))u.state='cancelled';else if(eat('unfinished|interrupted|stuck|not finish(ed)?'))u.state='unfinished';
+  else if(eat('running|in progress'))u.state='running';else if(eat('changed?|changes'))u.state='changed';else if(eat('succeeded|successful'))u.state='ok';
+  u.actions=ACTIONS.concat(Object.keys(WORDS)).filter((a,i,s)=>s.indexOf(a)===i).sort((x,y)=>y.length-x.length).filter(a=>!['check','read'].includes(a)&&eat(WORDS[a]||RX(a)));
+  u.types=GROUPS.map(g=>g.name).sort((x,y)=>y.length-x.length).filter(t=>eat(RX(t)+'( servers?)?'));
+  u.ask=(m=eat('who|how many|why|which servers?|what servers?|when|summary|summari[sz]e|brief(ing)?|overview|help'))?m[0].trim().replace(/s$/,'').replace('what server','which server'):'';
+  const stop=new Set('now currently a an the on in at of for to by is was were are did do does done has have had been be it its that this there any all me show list tell give find what whats which who when happened happen happening run runs ran agent agents server servers service services log logs activity with from and or not last latest recent recently most time times please can you i we my our us everything anything something someone anyone check checked checks use used using go went down up over during tickets ticket'.split(' '));
+  u.last=/\b(last|latest|most recent)\b/.test(q);u.extra=uniq(q.trim().split(' ')).filter(w=>w.length>1&&!stop.has(w)&&!/^\d+$/.test(w));
+  if(u.follow&&prev)for(const k of['targets','servers','people','actions','agents','types'])if(!u[k].length&&!(k==='servers'&&u.types.length)&&!(k==='types'&&u.servers.length))u[k]=prev[k];
+  if(u.follow&&prev){for(const k of['state','ask','find','alert','clock'])u[k]=u[k]||prev[k];if(!u.when)Object.assign(u,{a:prev.a,b:prev.b,when:prev.when})}
+  u.heard=[...u.people,...u.servers,...u.types.map(t=>t+' servers'),...u.targets,...u.actions,...u.agents.map(agName),u.find&&u.find.toUpperCase(),u.state&&stName(u.state)].filter(Boolean);
+  return u}
+
+function answerByRules(u){
+  const E=['Who restarted a service this week?','What failed yesterday?','What did someone do last week?','Which servers were refused?'],per=u.when||'in everything loaded',plain=(t,x={})=>({t,...x});
+  if(!RUNS.length)return plain('There is no agent activity in the log yet, so there is nothing to look up.');
+  if(u.ask==='help')return plain('You can ask who did something, what failed, when, on which server or server type, and whether an alert was expected. For example:',{ex:E});
+  if(u.order)return plain('I can only look things up here. To change a server, run the agent itself, which shows you what it will do and asks you to type YES.');
+  if(u.unknown&&!u.servers.length)return plain(`I found nothing called ${u.unknown} in the log or in server-groups.csv, so I have no answer for it. Please check the spelling.`);
+  if(!u.heard.length&&!u.when&&!u.ask&&!u.alert)return plain('I could not match that to anything in the log. Try a person, server, service, ticket number or date. For example:',{ex:E});
+  const inT=d=>!u.when||d>=u.a&&d<u.b,hitS=s=>(!u.servers.length||u.servers.includes(s))&&(!u.types.length||typesOf(s).some(t=>u.types.includes(t)));
+  if(u.alert){let L=PLANNED.map(p=>({p,a:pt(p.Start),b:pt(p.End),s:String(p.Server).toUpperCase()})).filter(x=>x.a&&inT(x.a)&&(u.servers.length||u.types.length?hitS(x.s)||u.servers.some(s=>sameServer(s,x.s)):true)&&(!u.targets.length||u.targets.some(t=>t.toLowerCase()===String(x.p.Service).toLowerCase()))).sort((x,y)=>y.a-x.a);
+    const runs=uniq(L.map(x=>BYID.get(x.p.RunId)));
+    if(!L.length)return plain(`No planned restart ${u.heard.length?'of '+and(u.heard)+' ':''}was recorded ${per}. Treat the alert as real until you have checked it.`);
+    if(u.clock){const c=x=>{const d=midnight(x);d.setHours(...u.clock);return d},x=L.find(x=>{const t=c(x.a),end=x.b?+x.b+D.graceMinutes*6e4:NOW;return+t+59e3>=x.a&&t<=end});
+      return plain(x?plan(x.p):`No planned restart ${u.heard.length?'of '+and(u.heard)+' ':''}covers ${two(u.clock[0])}:${two(u.clock[1])} ${per}. Treat that alert as real.`,{runs:x?[BYID.get(x.p.RunId)].filter(Boolean):runs})}
+    return plain((L.length>1?`${L.length} planned restarts match ${per}. The newest: `:'')+plan(L[0].p),{runs})}
+  const act=l=>l.Event==='action'||l.open,lineOk=l=>(!u.servers.length&&!u.types.length||l.Server&&hitS(l.Server))&&(!u.actions.length||u.actions.includes(String(l.Action).toLowerCase()))&&(!u.targets.length||u.targets.includes(l.Target));
+  const narrow=u.servers.length||u.types.length||u.actions.length||u.targets.length;
+  const base=RUNS.filter(r=>inT(r.d)&&(!u.people.length||u.people.includes(r.person))&&(!u.agents.length||u.agents.includes(r.agent))&&(!u.find||r.text.includes(u.find)));
+  // With a server or service named, the result asked about must be on that same line.
+  const want=(l,r)=>u.state==='attention'?l.Result==='failed'||l.open||r.state==='unfinished'&&act(l):u.state==='stopped'?l.Event==='skipped':u.state==='cancelled'?l.Event==='declined':act(l);
+  const M=new Map();for(const r of base){if(!inState(r,u.state))continue;if(!narrow){M.set(r,null);continue}const ls=r.ls.filter(l=>lineOk(l)&&want(l,r));if(ls.length)M.set(r,ls)}
+  const ph={attention:' that failed or did not finish',stopped:' with a server refused',cancelled:' that were cancelled',unfinished:' that did not finish',running:' still running',changed:' that changed a server',ok:' that succeeded',files:' with files that differ from the approved release'}[u.state]||'',subj=u.state?u.heard.slice(0,-1):u.heard;
+  let R=[...M.keys()];const what=ph+(subj.length?' for '+and(subj,6):''),tale=r=>tell(r,M.get(r)?.filter(act).length?M.get(r).filter(act):null);
+  if(u.live){for(const r of base)for(const l of[...r.ls].reverse())if(lineOk(l)&&l.After&&(u.servers.length||u.targets.length))return plain(`I cannot see live state, only the log. ${l.Target||l.Server} on ${l.Server} was last seen as ${l.After} ${when(l.d)}, by ${r.person}. Run the service agent with Status to check it now.`,{runs:[r]});
+    return plain('I cannot see live state, only the log, and it has no recorded state for that. Run the service agent with Status to check it now.')}
+  if(!R.length){const near=narrow&&!u.state?base.filter(r=>r.ls.some(l=>lineOk(l)&&(l.Event==='declined'||l.Event==='skipped'))):[];
+    return plain(`I found no runs${what} ${per}.`+(near.length?` But ${pl(near.length,'run')} asked for it and ${near.length===1?'was':'were'} refused or not approved.`:'')+(u.when?'':' The page holds only the days that were loaded.'),{runs:near})}
+  const people=[...R.reduce((m,r)=>m.set(r.person,(m.get(r.person)||0)+1),new Map())].sort((a,b)=>b[1]-a[1]),n=pl(R.length,'run'),newest=tale(R[0]);let t;
+  const srv=()=>{const m=new Map();for(const r of R)for(const s of r.servers)if(hitS(s)&&(!M.get(r)||M.get(r).some(l=>l.Server===s))&&(u.state!=='stopped'||r.ls.some(l=>l.Server===s&&l.Event==='skipped'))&&(u.state!=='attention'||BAD.includes(r.per[s])))m.set(s,(m.get(s)||0)+1);return[...m].sort((a,b)=>b[1]-a[1])};
+  if(u.last&&u.ask!=='how many'&&u.ask!=='why'){R=[R[0]];t=cap(newest)+'.'}
+  else if(u.ask==='who')t=R.length===1?cap(newest)+'.':`${and(people.map(([p,c])=>`${p} (${pl(c,'run')})`),5)} ${per}. The newest: ${newest}.`;
+  else if(u.ask==='how many')t=`${n}${what} ${per}, by ${and(people.map(x=>x[0]))}.`;
+  else if(u.ask==='which server'){const s=srv();t=s.length?`${and(s.map(([x,c])=>`${x} (${c})`),8)}, counting runs${what} ${per}.`:`Those ${n} did not reach a server.`}
+  else if(u.ask==='why'){const r=R[0],l=(M.get(r)||r.ls).find(l=>l.Result==='failed'||l.open||l.Event==='skipped')||r.ls.find(l=>l.Detail);t=`${cap(newest)}. `+(l?.Detail?`The log says: “${l.Detail}”.`:'The log gives no cause.')+(r.reason?` The reason given for the run was “${r.reason}”.`:'')}
+  else{const bad=R.filter(r=>BAD.includes(r.state)).length;t=R.length===1?cap(newest)+'.':`${n}${what} ${per}${u.people.length===1?'':', by '+and(people.map(x=>x[0]))}. ${u.state?'':bad?`${bad} failed or did not finish. `:'None failed. '}The newest: ${newest}.`}
+  if(u.extra.length)t+=` I did not understand “${u.extra.join(' ')}”, so I left it out.`;
+  return plain(t,{runs:R})}
+
+// The only place answers are made. If an approved AI model is connected later,
+// it goes here behind Get-OpsAiSetting, returns {by:'ai',...}, and is labelled as AI.
+// Rules in docs\ai-model.txt: it may explain, never act, and no key goes in this page.
+async function answer(u){return{by:'rules',...answerByRules(u)}}
+
+const BY={rules:'Fixed rules, no AI',ai:'AI answer, check it against the log'};
+const fade=t=>t.split(' ').map((w,i)=>`<span class="w" style="animation-delay:${Math.min(i*22,900)}ms">${esc(w)}</span>`).join(' ');
+const runBtn=r=>`<button class="plain hitrun" data-run="${esc(r.id)}">${ic(r.state)}<em>${esc(r.what[r.what.length-1]||r.tried||agName(r.agent))} on ${esc(and(r.servers,2)||'no server')}</em><small>${esc(dmon(r.d))}, ${hm(r.d)}</small></button>`;
+let PREV=null,ANSWERS=[],talked=false,busy=false;
+function brief(K,bad){if(talked)return;const ch=K.filter(r=>r.changed).length,fc=K.filter(r=>r.files).length,rf=K.filter(r=>r.skip),sv=uniq(rf.flatMap(r=>r.ls.filter(l=>l.Event==='skipped').map(l=>l.Server)));
+  const t=!RUNS.length?'I have no activity to report yet. Once someone runs an agent, I will sum it up here.':!K.length?'No runs match the filters you have set.':
+    `I read ${pl(K.length,'run')}. ${bad.length?`${bad.length===1?'One needs':bad.length+' need'} attention. The newest: ${tell(bad[0])}.`:'Nothing failed or was left unfinished.'} ${ch?`${pl(ch,'run')} changed a server.`:'No server was changed.'}${sv.length?` ${pl(sv.length,'server')} ${sv.length===1?'was':'were'} refused: ${and(sv,3)}.`:''}${fc?` In ${pl(fc,'run')} the agent files were not the approved ones.`:''}`;
+  if($('talk').dataset.t===t)return;$('talk').dataset.t=t;
+  $('talk').innerHTML=`<div class="say"><p>${fade(t)}</p>${bad.slice(0,3).map(runBtn).join('')}</div>`}
+function ideas(){const svc=RUNS.flatMap(r=>r.ls).find(l=>l.Action==='restart'&&l.Event==='action'),pl0=[...PLANNED].sort((a,b)=>a.Start<b.Start?1:-1)[0],p=RUNS.find(r=>r.person!=='(not recorded)');
+  return[svc&&`Who restarted ${svc.Target}?`,RUNS.some(r=>BAD.includes(r.state))&&'Why did the last run fail?',pl0&&`Was the alert on ${pl0.Server} expected?`,p&&`What did ${p.person} do this week?`,RUNS.some(r=>r.skip)&&'Which servers were refused?'].filter(Boolean)}
+const exBtns=a=>`<div class="ideas">${a.map(x=>`<button class="plain" data-ask="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
+async function ask(text){text=text.trim();if(!text||busy)return;busy=true;const box=$('talk');if(!talked){box.innerHTML='';talked=true}$('ask-q').value='';
+  const u=understand(text,PREV),el=document.createElement('div');el.innerHTML=`<p class="me">${esc(text)}</p><div class="say"><p class="work">Reading ${pl(LINES.length,'log line')}…</p></div>`;box.append(el);box.scrollTop=box.scrollHeight;$('orb').classList.add('busy');
+  const[a]=await Promise.all([answer(u),new Promise(r=>setTimeout(r,CALM?0:650))]);PREV=u;const R=(a.runs||[]).filter(Boolean),i=ANSWERS.push({u,R})-1;
+  const look=[...u.heard,u.when].filter(Boolean);
+  el.lastElementChild.innerHTML=(look.length?`<p class="work">Looked for: ${esc(look.join(', '))}</p>`:'')+`<p>${fade(a.t)}</p>${R.slice(0,3).map(runBtn).join('')}${R.length>1?`<button class="plain showall" data-answer="${i}">Show all ${R.length} on the dashboard</button>`:''}${a.ex?exBtns(a.ex):''}<small class="by">${BY[a.by]}</small>`;
+  $('orb').classList.remove('busy');busy=false;el.scrollIntoView&&(box.scrollTop=el.offsetTop-box.offsetTop)}
+$('ideas').innerHTML=exBtns(ideas());$('ask').hidden=!RUNS.length;$('ideas').hidden=!RUNS.length;
+$('ask').onsubmit=e=>{e.preventDefault();ask($('ask-q').value)};
+$('aimode').textContent=D.ai?'Answers use fixed rules. An AI model is set in settings.psd1, but it is not connected to this page yet.':'Answers use fixed rules. No AI model is connected.';
+
+// ---- server map ----
+let named=null;
+function map(){const R=pick('server','type'),info=new Map();
+  for(const r of R)for(const s of r.servers){const x=info.get(s);if(x)x.n++;else info.set(s,{n:1,r,s:r.per[s]})} // newest run comes first
+  const find=s=>info.get(s)||[...info].find(([k])=>sameServer(k,s))?.[1];
+  const seen=uniq(RUNS.flatMap(r=>r.servers)),rows=TYPES.map(t=>{const g=GROUPS.find(g=>g.name===t);
+    return[t,uniq([...(g?g.servers.map(s=>seen.find(x=>sameServer(x,s))||s):[]),...(t===NOTYPE?seen.filter(s=>typesOf(s)[0]===NOTYPE):[])]).sort()]});
+  const total=rows.reduce((n,x)=>n+x[1].length,0);if(named===null)named=total<=70;$('names').checked=named;$('map').className=named?'':'compact';
+  $('map').innerHTML=rows.map(([t,ss])=>{const n=R.filter(r=>r.types.includes(t)).length,on=F.type===t;
+    return`<div class="type ${on?'on':F.type||F.server&&!ss.includes(F.server)?'off':''}"><button class="plain" data-k="type" data-v="${esc(t)}" aria-pressed="${on}"><span>${esc(t)}</span><small>${pl(n,'run')}</small></button><div class="tiles">${ss.map(s=>{const x=find(s),k=x?x.s:'none';
+      return`<button class="plain tile ${x?'':'idle'}" data-k="server" data-v="${esc(s)}" data-t="${esc(x?JSON.stringify([pl(x.n,'run'),ST[k][1],x.r.person,agName(x.r.agent),dmon(x.r.d)+', '+hm(x.r.d)]):'')}" aria-pressed="${F.server===s}" aria-label="${esc(s)}: ${x?pl(x.n,'run')+', last result '+ST[k][1]:'no runs'}">${ic(k)}<em>${esc(s)}</em></button>`}).join('')}</div></div>`}).join('')||`<p>${RUNS.length?'':'Servers appear here once agents have run, or when config\\server-groups.csv is filled in.'}</p>`;
+  const used=uniq([...info.values()].map(x=>x.s));
+  $('key').innerHTML=used.length?'<span>Last agent result on each server:</span>'+Object.keys(ST).filter(s=>used.includes(s)).map(s=>`<span>${ic(s)}${ST[s][1]}</span>`).join(''):''}
+
+// ---- timeline: bars per day (or hour) with one row of circles per agent, person or type ----
+let COLS=[],G={};
+const DAY=864e5;
+function chartSpan(){let[a,b]=span();if(b-a<DAY*.9){a=midnight(a);b=new Date(a);b.setDate(b.getDate()+1);return[+a,+b]}return[a,b]}
+function time(){const svg=$('time'),W=svg.clientWidth||900,R=pick('time'),[a,b]=chartSpan(),unit=b-a<=DAY*2.1?'h':b-a<=DAY*130?'d':'w';
+  COLS=[];for(let d=new Date(a);d<b;){const s=+d;if(unit==='h')d=new Date(s+36e5);else d.setDate(d.getDate()+(unit==='d'?1:7));COLS.push({a:s,b:Math.min(+d,b),n:{},t:0})}
+  const colOf=t=>{let l=0,h=COLS.length-1;while(l<h){const m=(l+h+1)>>1;COLS[m].a<=t?l=m:h=m-1}return l};
+  const get=lane==='agent'?r=>[r.agent]:lane==='person'?r=>[r.person]:r=>r.types,cnt=new Map(),cell=new Map();
+  for(const r of R){const i=colOf(+r.d),c=COLS[i],g=AG.some(q=>q[0]===r.agent)?r.agent:'other';c.n[g]=(c.n[g]||0)+1;c.t++;
+    for(const v of get(r)){cnt.set(v,(cnt.get(v)||0)+1);const k=v+'\n'+i,x=cell.get(k)||{v,i,n:0,bad:0};x.n++;if(BAD.includes(r.state))x.bad++;cell.set(k,x)}}
+  let rows=lane==='type'?TYPES.filter(t=>cnt.has(t)):lane==='agent'?[...AG.map(q=>q[0]).filter(q=>cnt.has(q)),...[...cnt.keys()].filter(k=>!AG.some(q=>q[0]===k))]:[...cnt].sort((x,y)=>y[1]-x[1]).map(x=>x[0]);
+  const more=rows.length-14;rows=rows.slice(0,14);
+  const L=W<600?104:150,BH=130,T=10,RH=32,y0=T+BH,H=y0+12+rows.length*RH+26,w=(W-L)/COLS.length,bw=Math.max(1,Math.min(26,w-2));
+  svg.setAttribute('height',H);G={L,w,W};
+  const max=Math.max(1,...COLS.map(c=>c.t)),step=[1,2,5,10,20,50,100,200,500,1000,5000].find(s=>max/s<=3)||1e4,top=Math.ceil(max/step)*step,y=v=>y0-v/top*BH;let h='';
+  for(let v=0;v<=top;v+=step)h+=`<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-10}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+  if(F.from&&F.to-F.from<DAY*.9){const x=L+(F.from-a)/(b-a)*(W-L);h+=`<rect x="${x}" y="${T}" width="${(F.to-F.from)/(b-a)*(W-L)}" height="${H-T-26}" fill="var(--shade)"/>`}
+  const every=Math.ceil((unit==='h'?50:62)/w);
+  COLS.forEach((c,i)=>{let s=0;const cx=L+w*i+w/2,seg=[...AG.map(q=>[q[0],q[2]]),['other','s0']].filter(q=>c.n[q[0]]);
+    seg.forEach(([g,col],j)=>{const y1=y(s),y2=y(s+=c.n[g]),ht=Math.max(1,y1-y2-(j?2:0)),X=cx-bw/2,r=j===seg.length-1?Math.min(4,bw/2,ht):0;
+      h+=`<path fill="var(--${col})" d="M${X},${y2+ht}V${y2+r}Q${X},${y2} ${X+r},${y2}H${X+bw-r}Q${X+bw},${y2} ${X+bw},${y2+r}V${y2+ht}Z"/>`});
+    if((COLS.length-1-i)%every===0&&cx>L+20)h+=`<text x="${cx>W-24?W:cx}" y="${H-6}" text-anchor="${cx>W-24?'end':'middle'}">${esc(unit==='h'?hm(new Date(c.a)):dmon(new Date(c.a)))}</text>`;
+    h+=`<rect class="col" data-i="${i}" x="${L+w*i}" y="${T}" width="${w}" height="${H-T-26}" ${c.t?`tabindex="0" role="button" aria-label="${esc(colName(c,unit))}, ${pl(c.t,'run')}"`:''}/>`});
+  const mx=Math.max(1,...[...cell.values()].map(x=>x.n)),rm=Math.max(3.5,Math.min(13,w/2-1));
+  const short=t=>{const n=W<600?12:18;return t.length>n?t.slice(0,n-1)+'…':t};
+  rows.forEach((v,j)=>{const cy=y0+12+j*RH+RH/2;h+=`<line x1="${L}" x2="${W}" y1="${cy}" y2="${cy}" stroke="var(--line)" pointer-events="none"/><text class="lane" x="0" y="${cy+5}" data-k="${lane}" data-v="${esc(v)}">${esc(short(lane==='agent'?agName(v):v))}</text>`;
+    for(const x of cell.values())if(x.v===v){const cx=L+w*x.i+w/2,r=Math.max(3.5,rm*Math.sqrt(x.n/mx));
+      h+=`<circle class="bub" data-i="${x.i}" data-lv="${esc(v)}" data-n="${x.n}" data-b="${x.bad}" cx="${cx}" cy="${cy}" r="${r}" fill="var(--${lane==='agent'?agCol(v):'dim'})" stroke="var(--bg)" stroke-width="2"/>`;
+      if(x.bad)h+=`<g pointer-events="none"><circle cx="${cx+r*.7}" cy="${cy-r*.7}" r="6.5" fill="var(--crit)" stroke="var(--bg)" stroke-width="1.5"/><text x="${cx+r*.7}" y="${cy-r*.7+4}" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:700">!</text></g>`}});
+  h+=`<rect id="brush" y="${T}" height="${H-T-26}" fill="var(--s1)" opacity=".22" pointer-events="none" width="0"/>`;
+  svg.innerHTML=h;
+  $('legend').innerHTML=[...AG,['other','Other','s0']].filter(q=>COLS.some(c=>c.n[q[0]])).map(q=>`<span><i style="background:var(--${q[2]})"></i>${esc(q[1])}</span>`).join('')+(more>0?`<span>${more} more not shown</span>`:'')+([...cell.values()].some(x=>x.bad)?'<span>A red ! marks failed or unfinished runs.</span>':'');
+  for(const b of document.querySelectorAll('[data-lane]'))b.setAttribute('aria-pressed',b.dataset.lane===lane)}
+const colName=(c,u)=>u==='h'||c.b-c.a<=36e5?`${dmon(new Date(c.a))}, ${hm(new Date(c.a))} to ${hm(new Date(c.b))}`:c.b-c.a>DAY*1.5?`${dmon(new Date(c.a))} to ${dmon(new Date(c.b-1))}`:dshow(new Date(c.a));
+
+// ---- run list ----
+const few=(a,n=2)=>a.slice(0,n).map(esc).join('<br>')+(a.length>n?`<small>and ${a.length-n} more</small>`:'');
+function list(){const o=Object.keys(ST);SHOWN=pick();
+  if(sort!=='d'||!desc)SHOWN.sort((x,y)=>{const p=sort==='state'?o.indexOf(x.state)-o.indexOf(y.state):x[sort]<y[sort]?-1:x[sort]>y[sort]?1:0;return(desc?-p:p)||y.d-x.d});
+  for(const b of document.querySelectorAll('[data-sort]')){const t={d:'Started',person:'Person',agent:'Agent',state:'Result'}[b.dataset.sort],on=b.dataset.sort===sort;b.textContent=t+(on?desc?' ↓':' ↑':'');b.closest('th').setAttribute('aria-sort',on?desc?'descending':'ascending':'none')}
+  $('count').textContent=pl(SHOWN.length,'run');$('csv').disabled=!SHOWN.length;$('runs').hidden=!SHOWN.length;
+  $('runs').tBodies[0].innerHTML=SHOWN.slice(page*PAGE,page*PAGE+PAGE).map(r=>`<tr class="run ${P?.id===r.id?'on':''}" data-run="${esc(r.id)}"><td><button class="plain open">${esc(dshow(r.d))}, ${hm(r.d)}</button></td><td>${esc(r.person)}</td><td><i class="dot" style="background:var(--${agCol(r.agent)})"></i>${esc(agName(r.agent))}</td><td>${few(r.what)||(r.tried?`Nothing<small>Asked for: ${esc(r.tried)}</small>`:'Nothing')}</td><td>${few(r.servers)||'None'}${r.servers.length===1&&r.types[0]!==NOTYPE?`<small>${esc(r.types.join(', '))}</small>`:''}</td><td>${badge(r.state)}${r.files?'<span class="flag">Files not as approved</span>':''}</td></tr>`).join('');
+  const n=Math.ceil(SHOWN.length/PAGE);
+  $('pager').innerHTML=!SHOWN.length?`<p class="empty">${RUNS.length?'No runs match these filters. Remove one above or choose a longer period.':'Runs will appear here after someone uses an agent.'}</p>`:n>1?`<button class="btn" data-p="-1" ${page?'':'disabled'}>Previous page</button><span>Page ${page+1} of ${n}</span><button class="btn" data-p="1" ${page<n-1?'':'disabled'}>Next page</button>`:''}
+
+// ---- run panel, with replay ----
+let P=null,at=0,timer=0;
+const pt=v=>{const m=/^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)$/.exec(v||'');return m?new Date(Date.UTC(m[1],m[2]-1,m[3],m[4],m[5],m[6])):null};
+function words(l,r){const w=[l.Action,l.Target].filter(Boolean).join(' ')+(l.Server?' on '+l.Server:'');
+  return{'run-start':'Run started',skipped:'Refused: '+w,approved:'Approved by typing YES: '+w,declined:'Not approved, so nothing was changed: '+w,
+    'action-start':(l.open?(r.live?'In progress: ':'Started but never confirmed finished. Check this server: '):'Started: ')+w,
+    action:(l.Result==='failed'?'Failed: ':'Succeeded: ')+w,'run-end':'Run ended'+(l.Result?', '+(l.Result==='ok'?'succeeded':l.Result):'')}[l.Event]??l.Event+': '+w}
+const state=l=>!l.Before?l.After:l.After?`${l.Before} → ${l.After}`:l.Before+' before, not recorded after';
+const tone=(l,r)=>l.Result==='failed'||l.open&&!r.live?'bad':l.Event==='action'||l.Event==='run-end'?'ok':l.Event==='skipped'||l.Event==='declined'?'stop':l.Event==='approved'?'yes':'';
+function plan(p){const a=pt(p.Start),b=pt(p.End),w=`${p.Service} on ${p.Server}`;if(!a)return'';
+  const e=pt(p.Deadline);if(!b&&e&&NOW<=e)return`Planned restart of ${w} started at ${hm(a)} and is still in progress. Wait until ${hm(e)} before judging an alert for it.`;
+  return!b?`Planned restart of ${w} started at ${hm(a)} and was never closed. Treat any alert for it as real.`
+    :p.Healthy?`Planned restart of ${w} finished and the service came back. An alert for it that began between ${hm(a)} and ${hm(new Date(+b+D.graceMinutes*6e4))} was expected.`
+    :`Planned restart of ${w} ended, but the service did not come back. Treat any alert for it as real.`}
+const factsOf=r=>[['Person (typed name)',r.person],['Terminal server login',r.account||'Not recorded'],['CyberArk account on target',r.target||'Not recorded'],['Ticket',r.ticket||'None given'],['Reason',r.reason||'None given'],['Took',r.end?dur(Math.round((r.end-r.d)/1000)):'No end recorded'],['Agent version',r.version||'Not recorded'],['File check',r.files||(r.version?'Matches the approved release':'Not recorded')],['Run ID',r.id]];
+function show(id){const r=BYID.get(id);if(!r)return;stop();const fresh=!P;P=r;at=r.ls.length-1;const p=$('panel');
+  p.innerHTML=`<div class="phead"><nav><div><button class="btn" id="p-prev" title="Left arrow key">Newer run</button><button class="btn" id="p-next" title="Right arrow key">Older run</button></div><button class="btn" id="p-close" title="Esc key">Close</button></nav>
+  <h2>${esc(r.what[r.what.length-1]||r.tried||agName(r.agent))}</h2><p>${esc(agName(r.agent))}, ${esc(dshow(r.d))} at ${hm(r.d)}</p>
+  <div class="route"><div class="node"><small>Person</small>${esc(r.person)}${r.client?`<small>from ${esc(r.client)}</small>`:''}</div><div class="wire"></div><div class="node"><small>Ran on</small>${esc(r.from||'Not recorded')}</div><div class="wire"></div><div class="node"><ul id="p-servers"></ul></div></div></div>
+  <div class="pbody"><div class="replay"><button class="btn main" id="p-play">Replay</button><input type="range" id="p-pos" min="0" max="${r.ls.length-1}" value="${at}" aria-label="Step"><output id="p-out"></output></div>
+  ${r.files?`<p class="plan alarm"><b>The agent files were not the approved ones.</b> File check: ${esc(r.files)}. Find out why before you rely on this run.</p>`:''}${r.gap?'<p class="plan">Some lines of this run are missing from the log, so this history is incomplete.</p>':''}${r.planned.map(plan).filter(Boolean).map(t=>`<p class="plan">${esc(t)}</p>`).join('')}
+  <ol>${r.ls.map((l,i)=>`<li class="${tone(l,r)}"><time>${hms(l.d)}</time><b>${esc(words(l,r))}</b>${l.Before||l.After?`<p>${esc(state(l))}</p>`:''}${l.Detail?`<p>${esc(l.Detail)}</p>`:''}${l.Items.length?`<details><summary>${l.Event==='approved'||l.Event==='declined'?'Shown for approval':'Items'} (${l.Items.length})</summary>${l.Items.map(x=>`<p>${esc(x)}</p>`).join('')}</details>`:''}${i<r.ls.length-1&&r.ls[i+1].d-l.d>=3e4?`<p>${dur(Math.round((r.ls[i+1].d-l.d)/1000))} until the next step</p>`:''}</li>`).join('')}</ol>
+  <dl>${factsOf(r).map(([a,b])=>`<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>
+  <div class="acts"><button class="btn main" id="p-copy">Copy for the ticket</button>${r.servers.slice(0,3).map(s=>`<button class="btn" data-only="server" data-v="${esc(s)}">All runs on ${esc(s)}</button>`).join('')}<button class="btn" data-only="person" data-v="${esc(r.person)}">All runs by ${esc(r.person)}</button></div></div>`;
+  p.hidden=false;goto(at,true);const i=SHOWN.indexOf(r);$('p-prev').disabled=i<=0;$('p-next').disabled=i<0||i>=SHOWN.length-1;
+  document.querySelectorAll('tr.run').forEach(t=>t.classList.toggle('on',t.dataset.run===id));if(fresh)p.focus({preventScroll:true})}
+function goto(i,quiet){at=i;const r=P,li=[...$('panel').querySelectorAll('ol>li')],end=i===li.length-1;
+  li.forEach((x,j)=>{x.classList.toggle('wait',j>i);x.classList.toggle('now',j===i&&!end)});$('p-pos').value=i;$('p-out').textContent=`Step ${i+1} of ${li.length}`;
+  // Each server's result, as known at this step.
+  $('p-servers').innerHTML=r.servers.map(s=>{const ls=r.ls.slice(0,i+1).filter(l=>l.Server===s&&l.Event!=='approved');return`<li>${ic(end?r.per[s]:!ls.length?'none':outcome(ls,true,true).s)}<span>${esc(s)}</span></li>`}).join('')||'<li>No server reached</li>';
+  if(!quiet)li[i].scrollIntoView({block:'nearest',behavior:CALM?'auto':'smooth'})}
+function stop(){clearTimeout(timer);timer=0;$('panel').classList.remove('playing');if($('p-play'))$('p-play').textContent='Replay'}
+function play(){if(timer)return stop();if(at>=P.ls.length-1)goto(0);$('panel').classList.add('playing');$('p-play').textContent='Pause';
+  const next=()=>{if(at>=P.ls.length-1)return stop();goto(at+1);
+    timer=setTimeout(next,900)};timer=setTimeout(next,700)}
+function hide(){if(!P)return;stop();const id=P.id;P=null;$('panel').hidden=true;document.querySelectorAll('tr.run.on').forEach(t=>t.classList.remove('on'));
+  [...document.querySelectorAll('tr.run')].find(t=>t.dataset.run===id)?.querySelector('.open').focus({preventScroll:true})}
+function move(n){const r=SHOWN[SHOWN.indexOf(P)+n];if(!r||SHOWN.indexOf(P)<0)return;const pg=Math.floor(SHOWN.indexOf(r)/PAGE);if(pg!==page){page=pg;list()}show(r.id);if(document.activeElement===document.body)$('panel').focus({preventScroll:true})}
+async function copy(){const r=P,t=[`${agName(r.agent)} run ${r.id}: ${ST[r.state][1]}`,`Times are ${Intl.DateTimeFormat().resolvedOptions().timeZone}, ${dshow(r.d)}`,...factsOf(r).slice(0,-1).map(([a,b])=>`${a}: ${b}`),`Ran on: ${r.from||'Not recorded'}`,'',...r.ls.map(l=>[hms(l.d),words(l,r),l.Before||l.After?`(${state(l)})`:'',l.Detail].filter(Boolean).join('  ')),...r.planned.map(plan)].join('\r\n');
+  let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch{const a=document.createElement('textarea');a.value=t;$('panel').append(a);a.select();try{ok=document.execCommand('copy')}catch{}a.remove()}
+  const b=$('p-copy');if(b)b.textContent=ok?'Copied':'Copying was blocked'}
+
+// ---- events ----
+for(const k of['range','type','server','agent','person','state'])$('f-'+k).onchange=e=>change(k==='range'?{range:e.target.value,from:0,to:0}:{[k]:e.target.value});
+$('f-q').oninput=e=>change({q:e.target.value.trim()});
+$('names').onchange=e=>{named=e.target.checked;map()};
+document.addEventListener('click',e=>{const q=s=>e.target.closest(s);let x;
+  if(x=q('[data-drop]')){const k=x.dataset.drop;change(k==='all'?{...F0,range:F.range}:k==='ids'?{ids:null,asked:''}:k==='time'?{from:0,to:0}:{[k]:''});return}
+  if(x=q('[data-ask]')){ask(x.dataset.ask);return}
+  if(x=q('[data-answer]')){const{u,R}=ANSWERS[x.dataset.answer];change({...F0,range:'0',ids:new Set(R.map(r=>r.id)),asked:u.text});$('chips').scrollIntoView({block:'start',behavior:CALM?'auto':'smooth'});return}
+  if(x=q('[data-only]')){hide();change({...F0,range:F.range,[x.dataset.only]:x.dataset.v});$('count').scrollIntoView({block:'center'});return}
+  if(x=q('[data-k]')){const{k,v}=x.dataset;$('tip').hidden=true;change({[k]:F[k]===v?'':v});document.querySelector(`[data-k="${k}"][data-v="${CSS.escape(v)}"]`)?.focus?.({preventScroll:true});return}
+  if(x=q('[data-lane]')){lane=x.dataset.lane;time();return}
+  if(x=q('[data-sort]')){const s=x.dataset.sort;desc=s===sort?!desc:s==='d';sort=s;page=0;list();return}
+  if(x=q('[data-p]')){page+=+x.dataset.p;list();$('count').scrollIntoView({block:'center'});return}
+  if(q('#p-close'))return hide();if(q('#p-prev'))return move(-1);if(q('#p-next'))return move(1);if(q('#p-play'))return play();if(q('#p-copy'))return copy();
+  if((x=q('[data-run]'))&&!String(getSelection()))show(x.dataset.run)});
+$('panel').addEventListener('input',e=>{if(e.target.id==='p-pos'){stop();goto(+e.target.value)}});
+document.addEventListener('keydown',e=>{const typing=/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName);
+  if(e.key==='Escape'&&P)hide();else if(!typing&&!e.ctrlKey&&!e.metaKey&&!e.altKey){if(P&&e.key==='ArrowLeft'){e.preventDefault();move(-1)}else if(P&&e.key==='ArrowRight'){e.preventDefault();move(1)}else if(e.key==='/'){e.preventDefault();$('f-q').focus()}}});
+
+// Drag across the timeline to zoom; a plain click picks one day or hour.
+{const svg=$('time');let from=null;
+  const idx=e=>{const b=svg.getBoundingClientRect();return Math.max(0,Math.min(COLS.length-1,Math.floor((e.clientX-b.left-G.L)/G.w)))};
+  const zoom=(i,j,extra)=>{const a=COLS[i].a,b=COLS[j].b,one=F.from===a&&F.to===b;$('tip').hidden=true;change(one&&!extra?{from:0,to:0}:{from:a,to:b,...extra})};
+  const mark=(i,j)=>{const b=$('brush');b.setAttribute('x',G.L+G.w*Math.min(i,j));b.setAttribute('width',G.w*(Math.abs(i-j)+1))};
+  svg.onpointerdown=e=>{if(e.button||!e.target.closest('.col,.bub'))return;from={i:idx(e),b:e.target.closest('.bub')};if(e.pointerType==='mouse')svg.setPointerCapture(e.pointerId)};
+  svg.onpointermove=e=>{if(from&&idx(e)!==from.i&&e.pointerType==='mouse'){from.drag=true}if(from?.drag){mark(from.i,idx(e));$('tip').hidden=true}else tipFor(e.target)};
+  svg.onpointerup=e=>{const f=from;from=null;if(!f)return;const j=idx(e);if(f.drag)return zoom(Math.min(f.i,j),Math.max(f.i,j));if(f.b)return zoom(f.i,f.i,{[lane]:f.b.dataset.lv});if(COLS[j].t)zoom(j,j)};
+  svg.onpointercancel=()=>{from=null;$('brush').setAttribute('width',0)};
+  svg.onkeydown=e=>{const c=e.target.closest('.col');if(c&&(e.key==='Enter'||e.key===' ')){e.preventDefault();zoom(+c.dataset.i,+c.dataset.i)}}}
+function tipFor(t){const el=$('tip'),x=t.closest?.('.col,.bub,.tile');if(!x){el.hidden=true;return}
+  if(x.matches('.tile')){const v=x.dataset.t?JSON.parse(x.dataset.t):null;el.innerHTML=`<b>${esc(x.dataset.v)}</b>`+(v?` ${esc(v[0])}<small>Last: ${esc(v[1])}, ${esc(v[3])}</small><small>${esc(v[2])}, ${esc(v[4])}</small>`:'<small>No runs match</small>')}
+  else{const c=COLS[x.dataset.i];if(!c)return;el.innerHTML=x.matches('.bub')?`<b>${pl(+x.dataset.n,'run')}</b> ${esc(lane==='agent'?agName(x.dataset.lv):x.dataset.lv)}<small>${esc(colName(c))}</small>${+x.dataset.b?`<small>${x.dataset.b} failed or unfinished</small>`:''}`
+    :`<b>${pl(c.t,'run')}</b> ${esc(colName(c))}`+[...AG,['other','Other','s0']].filter(q=>c.n[q[0]]).map(q=>`<br><i style="background:var(--${q[2]})"></i><b>${c.n[q[0]]}</b> ${q[1]}`).join('')}
+  el.hidden=false;const b=x.getBoundingClientRect(),top=b.top-el.offsetHeight-8;el.style.left=Math.max(8,Math.min(b.left+b.width/2-el.offsetWidth/2,innerWidth-el.offsetWidth-8))+'px';el.style.top=(top<8?Math.min(b.bottom+8,innerHeight-el.offsetHeight-8):top)+'px'}
+for(const id of['time','map']){$(id).addEventListener('focusin',e=>tipFor(e.target));$(id).addEventListener('focusout',()=>$('tip').hidden=true);$(id).addEventListener('pointerleave',()=>$('tip').hidden=true)}
+$('map').addEventListener('pointermove',e=>tipFor(e.target));
+
+// A leading = + - @ would run as a formula in Excel, so those cells get a quote in front.
+const cellText=v=>{v=String(v??'');if(/^[=+\-@\t\r]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};
+const CSV=['TimeUtc','RunId','Seq','Event','Agent','Person','Account','TerminalServer','ClientName','TargetAccount','Ticket','Reason','Server','Action','Target','Before','After','Result','Items','Detail','Version','FileCheck'];
+$('csv').hidden=!!D.preview; // the hosted preview cannot save files
+$('csv').onclick=()=>{const rows=[CSV,...SHOWN.flatMap(r=>r.ls.map(l=>CSV.map(c=>c==='Items'?l.Items.join('; '):l[c])))],a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(cellText).join(',')).join('\r\n')],{type:'text/csv'}));a.download='agent-activity.csv';a.click()};
+$('sample').hidden=!D.sample;
+$('foot').textContent=`Loaded ${NOW.toLocaleString()}. Times are in this computer's time zone (${Intl.DateTimeFormat().resolvedOptions().timeZone}).`+(BADLINES?` ${pl(BADLINES,'line')} of the log could not be read and ${BADLINES===1?'is':'are'} not shown.`:'')+(D.note?' '+D.note:'')+(D.sample?'':' Run Show-Dashboard.ps1 again for newer activity.');
+let W0=0;const ro=new ResizeObserver(()=>{const w=$('time').clientWidth;if(w!==W0){W0=w;time()}});ro.observe($('time'));
+draw();
+}
+</script></body></html>

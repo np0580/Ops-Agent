@@ -1,0 +1,30 @@
+CONNECTING AN AI MODEL LATER
+
+Today it is off. Every agent and the dashboard work by fixed rules, and that
+stays true if an AI is added and then fails or is switched off.
+There is no code yet that talks to an AI. This is only the place to set one up.
+
+WHEN YOUR COMPANY HAS AN APPROVED MODEL
+  1. Ask for its address, its model name and how people sign in. Ask also
+     whether it may receive server names, login names and log text.
+  2. Fill in Ai in config\settings.psd1 and set Enabled = $true.
+       Address   must start with https://
+       Model     the name the service expects
+       SignIn    None, Windows (the person's own login) or AskKey (typed each time)
+     Never put a key or password in the file. Extra fields are refused.
+  3. The connection then has to be built and tested for that service, because
+     services differ. The VDI must be able to reach its address.
+
+WHAT THE AI MAY DO
+  - Explain or summarise what an agent has already found, marked as AI text.
+
+WHAT IT MAY NEVER DO
+  - Approve anything. Only a person typing YES does that.
+  - Choose servers, services or files to act on, or run anything.
+  - Get past the database, NAS or service-list rules.
+  - Receive passwords, or data from a server the agents must skip.
+  Log text can contain misleading instructions, so its answer is only ever shown
+  to a person and never used as a command.
+
+FOR WHOEVER BUILDS IT
+  Call Get-OpsAiSetting. If it returns nothing, carry on without AI.

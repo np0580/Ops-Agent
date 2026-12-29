@@ -1,0 +1,139 @@
+{
+  "Version": "1.2",
+  "Released": "2026-12-29 20:45 UTC",
+  "By": "Claude, for Nil to approve",
+  "Files": [
+    {
+      "Path": "agents\\cpu-memory\\readme.txt",
+      "Hash": "D8DBC42B173FA5255C219F2023A50E91D6C3307A119F966C15AC580A250C407E"
+    },
+    {
+      "Path": "agents\\disk-cleanup\\demofiles.ps1",
+      "Hash": "8BA557475916610DE4B7BADEFA05BB69AD19364135005EA6298A246B137A84E0"
+    },
+    {
+      "Path": "agents\\disk-cleanup\\disk_cleanup.sh",
+      "Hash": "52D6298B2F26858D888289B5AA44EBABA06D78DD6A0C82B4B7C829A1F247C320"
+    },
+    {
+      "Path": "agents\\disk-cleanup\\disk_scan.sh",
+      "Hash": "D8A2B5050CFE6E02BC7EEBDA910905D0AFF9D9A7EE34E49FD53D559678DEF265"
+    },
+    {
+      "Path": "agents\\disk-cleanup\\diskshared.ps1",
+      "Hash": "FEFDF42BD29E05B3E85CCADB879699EBBC11D225A213D90B941C7DF078B134C8"
+    },
+    {
+      "Path": "agents\\disk-cleanup\\invoke-diskcleanup.ps1",
+      "Hash": "3160B88A0AF656EB7AAFB98CE16A5BFB5CA008C8B5B00282B2BA4704593E5F4A"
+    },
+    {
+      "Path": "agents\\disk-cleanup\\invoke-diskscan.ps1",
+      "Hash": "FC21F4938F23CB4499385D76ECFC75F95E37F9192B1BEEF6C1AD9D840B81E23F"
+    },
+    {
+      "Path": "agents\\disk-cleanup\\readme.txt",
+      "Hash": "222324ECE8F2D52CC2957FAD5DB8D63E4CCC6B4C07299B938F42F8965A923460"
+    },
+    {
+      "Path": "agents\\event-log\\readme.txt",
+      "Hash": "89C802AC0B8E4C9124713AF70463ECC791C5ED43A7CA712FBB1136B83331866E"
+    },
+    {
+      "Path": "agents\\service-control\\invoke-servicecontrol.ps1",
+      "Hash": "5B7F5B53F8057278A5C89855AF9D93A5E4B504EA09EE2DF9B625C255BCC15EE6"
+    },
+    {
+      "Path": "agents\\service-control\\readme.txt",
+      "Hash": "0B9A76C84FAEDC7E4C23C362B868C64E6F5A3AF30FA6CEC33982FEB48E70CC94"
+    },
+    {
+      "Path": "agents\\service-control\\service_control.sh",
+      "Hash": "FF9C43915D6098ED79C13523316EA9D179B73FEE0E27E48FB1F0B4BA013441CD"
+    },
+    {
+      "Path": "dashboard\\dashboard-template.html",
+      "Hash": "79863883F3216CE96D6DA91BDEDF87A08D63C80C7DDCC477DC4CB87B11A68615"
+    },
+    {
+      "Path": "dashboard\\readme.txt",
+      "Hash": "AC6036D5994FA7C13EC49BBE0917CFD23ABA534C2180CFF7182CB37813DE2F5D"
+    },
+    {
+      "Path": "dashboard\\sample-activity.jsonl",
+      "Hash": "096E2BCF828CC231BD42E56574A7510687198A23BF4ADF4137C0986405662484"
+    },
+    {
+      "Path": "dashboard\\sample-planned.jsonl",
+      "Hash": "47C7AD46B64627D8C108421CFA97EAA84F3EF5A8B866352DE934FB7ECE2457F6"
+    },
+    {
+      "Path": "dashboard\\sample-server-groups.csv",
+      "Hash": "2E9A6E0F942DD2DBF30FD907107A2297C1FB83A9824DEBA91F94861C7AC82685"
+    },
+    {
+      "Path": "dashboard\\show-dashboard.ps1",
+      "Hash": "A76E11EE447D8A4FD8BC1BFD64E6E0EE3F66FE2EF6288F57B24EF39478970248"
+    },
+    {
+      "Path": "docs\\activity-log.txt",
+      "Hash": "1CD011A0E4DE2B1F101AB89E20756B45FE76EE9891B07391C7B14AC2D0937865"
+    },
+    {
+      "Path": "docs\\ai-model.txt",
+      "Hash": "6B53EE2BF4930F41B70FDDBC8FF1F9DE3204C8364436F623D4476C2811644876"
+    },
+    {
+      "Path": "docs\\cleanup-rules.txt",
+      "Hash": "B579E6DD705B06CC49AAACB0EE414E6A48383B710A76BDF37113D89718E25D8D"
+    },
+    {
+      "Path": "docs\\dynatrace-85-warning.txt",
+      "Hash": "84279B5769D0C307EDFFD47EED8BA16A740BC1FD822992C71BCEB144DE2D6D37"
+    },
+    {
+      "Path": "docs\\false-alerts.txt",
+      "Hash": "4F471D7D414D629A6E626D339F1ED2911942DAB7E27DB8DCCEDD641B69335047"
+    },
+    {
+      "Path": "docs\\services.txt",
+      "Hash": "D2549CAFA0661F9D434890F1CEAF23411D2549B89924EAB48870CDE3D09DB766"
+    },
+    {
+      "Path": "readme.txt",
+      "Hash": "D00C6B22701E2A8C5613181C447C8F09F894FB307D5C7463D88DE6442D295F66"
+    },
+    {
+      "Path": "setup.txt",
+      "Hash": "9C59867D8E02F0CDE10F9E353FABCC069557F6465BC6E5B722117B32E6BB713F"
+    },
+    {
+      "Path": "shared\\opsshared.psm1",
+      "Hash": "4BE34D1343D24ED96A215523AC26F82533AE5FCC5F4F9CF11629ECAE10758B65"
+    },
+    {
+      "Path": "test-mycomputer.ps1",
+      "Hash": "0543FDA33EA0A055C8B1101D6BDD9BBAFB068ACEA224FFF13D2781A490D988FD"
+    },
+    {
+      "Path": "tests\\test-diskcleanup.ps1",
+      "Hash": "D936C8D602D1C4409B393E037DDFEEE8871FD03377B97BB1CC5908A44AF3B998"
+    },
+    {
+      "Path": "tests\\test-servicecontrol.ps1",
+      "Hash": "92FA8573E9A8E0966579FA60B6A3418E557CB1B350E40C4D239612AA83ABED11"
+    },
+    {
+      "Path": "tests\\test-shared.ps1",
+      "Hash": "FC9FF62231EA9D3B82890E7C4C44BABA5CB04CBCF42D0E5AB9CE6A11ED322D20"
+    },
+    {
+      "Path": "tools\\new-release.ps1",
+      "Hash": "0AD1C78E6881406E9FCD72ECE9A1D966CA87134042718A517A10995F009C6ED3"
+    },
+    {
+      "Path": "tools\\test-package.ps1",
+      "Hash": "2CB846400BDA02EA5DF162F15F4BAC77EE6D903AAE7FD7FA42F16E5857E7221C"
+    }
+  ]
+}

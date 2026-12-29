@@ -1,0 +1,36 @@
+FILLING IN THE SERVICE LIST
+
+config\services.csv has one row per service. The agent can stop, start or
+restart only what is listed, and only on the servers listed for it.
+
+  App                a name your team uses, to handle related services together
+  Service            the real service name, not the display name
+                     Windows: Get-Service shows it under Name
+                     Linux:   systemctl list-units --type=service
+  Platform           Windows or Linux
+  Servers            one server, several separated by ; or a group with @
+  MaxRestartMinutes  how long a normal restart may take, 1 to 240
+  Notes              optional
+
+config\server-groups.csv names a set of servers, for services that share one.
+
+  A group and extra servers can be mixed in Servers, such as @AFF;SERVER9.
+
+TERMINAL is a reserved group name. List your terminal servers in it, and the
+service agent refuses to start, stop or restart anything on them. Status still
+works. A terminal server missing from that group is not protected.
+
+Example services.csv
+  App,Service,Platform,Servers,MaxRestartMinutes,Notes
+  Payments,PayService,Windows,APP01,5,runs on one server
+  Portal,W3SVC,Windows,@WEB,5,all web servers
+  Orders,orders.service,Linux,LNX01;LNX02,10,
+
+Example server-groups.csv
+  Group,Servers
+  WEB,APP01;APP02;APP03
+  TERMINAL,TS01;TS02
+
+A mistake stops the agent with a message instead of being guessed at: an unknown
+group, a duplicate, a missing value, or a server with "DB" in its name.
+To check the files:  Import-Module .\shared\OpsShared.psm1; Get-OpsServiceTarget

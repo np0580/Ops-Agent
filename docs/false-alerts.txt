@@ -1,0 +1,57 @@
+PLANNED RESTARTS WITHOUT FALSE ALERTS
+
+Goal: a planned restart raises no ticket, and a service that does not come back
+still does.
+
+1. FIRST CHOICE: AN ALERTING DELAY IN DYNATRACE
+   If the alert comes from a Dynatrace OS services rule, that rule has an
+   optional "alerting delay", counted in 10-second cycles. 30 means the service
+   must stay down for 5 minutes before Dynatrace raises anything.
+   - A restart that finishes sooner raises nothing.
+   - A service that stays down still alerts, 5 minutes later than today.
+   - No API, internet access or extra step for the person restarting.
+   Set it a little longer than your slowest normal restart. Real outages are
+   also reported that much later, so agree the number with your team.
+   If the alert comes from something else (a process, a web check, an error
+   rate), this setting does not cover it. Use part 2 for those.
+
+2. LONGER WORK: A DYNATRACE MAINTENANCE WINDOW
+   For patching, or a restart longer than the delay. Create it in Dynatrace
+   before starting, with "Detect problems but don't alert", so that problems
+   stay visible.
+   - Limit it to the affected items. With no filter it covers EVERYTHING.
+   - A window set only on the host may not cover its Windows services. Users
+     report that Dynatrace treated those as separate items. Tag the
+     service too, filter on the tag, and test on one non-production server.
+   - WARNING: a problem that starts inside the window and is still open when it
+     ends may never send an alert. Always check the service yourself before
+     walking away. This is why the service agent must do its own check.
+
+   Could the agent open the window itself? Dynatrace has an API for it, but the
+   terminal server must reach Dynatrace, and it needs an access token kept
+   somewhere safe. To test the first part, run this on the terminal server with
+   your own Dynatrace address:
+     Test-NetConnection YOUR-ID.live.dynatrace.com -Port 443
+   If it fails, ask the Dynatrace team whether your ActiveGate (their relay
+   inside your network) can pass API calls. Until then, use the Dynatrace page.
+
+3. ALWAYS: THE PLANNED-RESTART RECORD
+   The service agent records who restarted what, when and why. When a ticket
+   arrives anyway, check it on the terminal server:
+     Import-Module .\shared\OpsShared.psm1
+     Test-OpsPlannedAlert -Server APP01 -Service MyApp -AlertTime '2026-12-29 14:05'
+   AlertTime is the problem's start time, in the terminal server's time zone.
+     EXPECTED      a planned restart caused it and the service came back
+     WAIT          the restart is still running
+     INVESTIGATE   treat it as real, including when a restart failed
+   This does not stop or close a ticket. It tells you which ones are false.
+
+SOURCES (checked 2026-12-29)
+  OS services alerting delay:
+    https://docs.dynatrace.com/latest/observe/infrastructure-and-operations/hosts/os-services
+  Maintenance window options:
+    https://docs.dynatrace.com/docs/analyze-explore-automate/notifications-and-alerting/maintenance-windows/define-maintenance-window
+  Host windows and Windows services (user forum, not official):
+    https://community.dynatrace.com/t/maintenance-windows-for-windows-os-services-expected-behavior/38997
+  Problems still open after a window (user forum, some replies from 2019-2021):
+    https://community.dynatrace.com/t/alerts-after-a-maintenance-window/19650

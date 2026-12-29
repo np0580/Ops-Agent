@@ -1,0 +1,71 @@
+ACTIVITY LOG: WHO DID WHAT
+
+WHERE
+  data\activity\<yyyy-MM>\<RunId>.jsonl     one file per agent run
+  The data folder can be moved with DataFolder in config\settings.psd1.
+  One file per run means two people never write to the same file.
+
+FORMAT (version 1)
+  UTF-8, one JSON object per line. Every line has every field.
+  Fields may be added later, never renamed or removed. Ignore unknown ones.
+
+  V               number  format version, 1
+  RunId           text    yyyyMMdd-HHmmss-xxxxxx, UTC start time and random part
+  Seq             number  1, 2, 3... within the run; a gap means a missing line
+  TimeUtc         text    2026-12-29T19:04:30Z
+  Event           text    see below
+  Agent           text    folder name: disk-cleanup, service-control, ...
+  Person          text    the name the person gave at the start of the run
+  Account         text    the login on the terminal server, DOMAIN\user
+  TerminalServer  text    the computer the agent ran on: a terminal server or VDI
+  ClientName      text    the computer the remote desktop came from, if known
+  TargetAccount   text    the CyberArk account used on the target, never a password
+  Ticket          text    ServiceNow number, or empty
+  Reason          text    why the person ran it, or empty
+  Server          text    target server; empty on run-start and run-end
+  Action          text    status, stop, start, restart, scan, delete, ...
+  Target          text    what was acted on, such as the service name
+  Before, After   text    state before and after, such as Running, Stopped
+  Result          text    ok, failed, or empty when it does not apply
+  Items           list    the exact files or services shown for approval
+  Detail          text    anything else, such as an error message
+  Version         text    release number and short fingerprint, 1.0 a1b2c3d4e5f6
+  FileCheck       text    ok, "changed: <files>", or "not released"
+  ConfigId        text    fingerprint of the settings used; a copy of them is in
+                          data\config-used\<ConfigId>
+  The last three were added later, so the oldest lines may lack them.
+
+  Event values
+    run-start   always the first line
+    skipped     a server was refused; Detail says why
+    approved    YES was typed; Items is exactly what was shown
+    declined    anything else was typed
+    action-start  written just before a server is changed
+    action      it finished, or something was only read; Result is ok or failed
+    run-end     the last line, with the overall Result
+  An action-start with no matching action (same Server, Action and Target) means
+  the change was interrupted and the server needs checking. Reading needs no
+  action-start and no approval.
+  A run with no run-end line is still going or was interrupted.
+
+  data\planned\<id>.json holds planned restarts. Id, Server, Service, Reason,
+  Person, RunId, Start, Deadline, End (empty while open), Healthy (true/false).
+  Those three times are UTC, as yyyyMMdd-HHmmss.
+
+TRACING BACK
+  Import-Module .\shared\OpsShared.psm1
+  Get-OpsActivity -Server APP01 -Days 7 | Format-Table TimeUtc,Person,Event,Action,Result
+  Get-OpsActivity -Person Nil
+  Get-OpsActivity -RunId <id> | Format-List
+
+WHO WAS IT REALLY?
+  A CyberArk login may be shared, so the login alone does not prove who it was.
+  Each run therefore asks for the person's own name and also records the login,
+  the terminal server and the computer they connected from. The name is typed,
+  not proven. For proof, match the time and account with CyberArk's own records.
+
+LIMITS
+  Anyone who can write to the data folder can also edit it. For stronger
+  protection, set the folder rights in SETUP.txt and ask your admins to copy it regularly to a place your team can only
+  read. The log covers what agents do, not what people do by hand.
+  The 15-day rule is for server logs. No agent deletes this history.
